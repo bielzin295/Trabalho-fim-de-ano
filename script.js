@@ -14,6 +14,9 @@ const USAR_API = true;
 
 const API_URL = 'http://127.0.0.1:8000';
 
+// Excluir conta pelo back-end: ligue (true) quando existir a rota DELETE /conta
+const EXCLUIR_CONTA_API = false;
+
 
 
 document.getElementById('year').textContent = new Date().getFullYear();
@@ -292,7 +295,7 @@ function renderizarCardsFreelancers(lista, alvoGrid) {
 
 
 
-     const mostrarConversar = !(sessaoGrid && sessaoGrid.tipo === 'freelancer');
+     const mostrarConversar = true;
 
 
 
@@ -336,11 +339,7 @@ function renderizarCardsFreelancers(lista, alvoGrid) {
 
                     <span class="rate">
 
-                         ${f.valorHora !== null && f.valorHora !== undefined && f.valorHora !== ''
-
-                              ? 'R$ ' + esc(f.valorHora) + '/h'
-
-                              : 'Valor a combinar'}
+                         Valor a combinar
 
                     </span>
 
@@ -788,9 +787,9 @@ async function loginApi(email, senha, dadosCadastro) {
 
 
 
-     const base = dadosCadastro ||
+     const perfilApi = await buscarPerfilApi(email, token);
 
-          (await buscarPerfilApi(email, token)) || {};
+     const base = dadosCadastro ? { ...(perfilApi || {}), ...dadosCadastro } : (perfilApi || {});
 
 
 
@@ -799,6 +798,8 @@ async function loginApi(email, senha, dadosCadastro) {
           token,
 
           email,
+
+          id: base.id ?? null,
 
           nome: base.nome || email.split('@')[0],
 
@@ -1082,6 +1083,12 @@ function atualizarTopo() {
 
 
 
+     // depois do cadastro/login, os botões de cadastro da página inicial somem
+
+     const ctaInicio = document.querySelector('.hero-cta');
+
+     if (ctaInicio) ctaInicio.classList.toggle('hidden', !!sessao);
+
      renderGrid();
 
 }
@@ -1254,7 +1261,7 @@ cadastroForm.addEventListener('submit', async e => {
 
 
 
-     if (!nome || !email || !senha || !telefone) {
+     if (!nome || !email || !senha || !senha2 || !telefone) {
 
           mostrarMsg(cadMsg, 'Preencha todos os campos obrigatórios.', 'erro');
 
@@ -1314,9 +1321,9 @@ cadastroForm.addEventListener('submit', async e => {
 
      }
 
-     if (tipoConta === 'freelancer' && (!profissao || !cidade)) {
+     if (tipoConta === 'freelancer' && (!profissao || !cidade || !descricao)) {
 
-          mostrarMsg(cadMsg, 'Escolha a sua profissão e a sua cidade.', 'erro');
+          mostrarMsg(cadMsg, 'Preencha a profissão, a cidade e o campo "Sobre você".', 'erro');
 
           return;
 
@@ -1724,7 +1731,7 @@ function abrirPerfil() {
 
      document.getElementById('btnRemoverFoto').disabled = USAR_API;
 
-     document.getElementById('btnExcluirConta').disabled = USAR_API;
+     document.getElementById('btnExcluirConta').disabled = USAR_API && !EXCLUIR_CONTA_API;
 
 
 
@@ -1734,7 +1741,7 @@ function abrirPerfil() {
 
                perfMsg,
 
-               'Editar o perfil e excluir a conta ainda não estão disponíveis no backend.',
+               (EXCLUIR_CONTA_API ? 'Editar o perfil ainda não está disponível no backend.' : 'Editar o perfil e excluir a conta ainda não estão disponíveis no backend.'),
 
                'ok'
 
@@ -1986,9 +1993,91 @@ document.querySelectorAll('[data-fechar-excluir]').forEach(b => {
 
 
 
+async function excluirContaApi() {
+
+     const sessao = sessaoAtual();
+
+     if (!sessao || !EXCLUIR_CONTA_API) {
+
+          modalExcluir.classList.remove('open');
+
+          return;
+
+     }
+
+     if (!exSenha.value) {
+
+          mostrarMsg(exMsg, 'Digite a sua senha.', 'erro');
+
+          return;
+
+     }
+
+     if (exEtapa === 1) {
+
+          exEtapa = 2;
+
+          exForm.reset();
+
+          exMsg.className = 'auth-msg';
+
+          document.getElementById('exPasso').textContent = 'Confirmação 2 de 2';
+
+          document.getElementById('exRotulo').textContent = 'Digite sua senha novamente para excluir a conta';
+
+          document.getElementById('exBtn').textContent = 'Excluir definitivamente';
+
+          exSenha.focus();
+
+          return;
+
+     }
+
+     const botao = document.getElementById('exBtn');
+
+     botao.disabled = true;
+
+     const res = await apiFetch('/conta', {
+
+          metodo: 'DELETE',
+
+          corpo: { senha: exSenha.value },
+
+          token: sessao.token
+
+     });
+
+     botao.disabled = false;
+
+     if (!res.ok) {
+
+          mostrarMsg(exMsg, mensagemErroApi(res, 'Não foi possível excluir a conta'), 'erro');
+
+          return;
+
+     }
+
+     apagarLS(CHAVE_SESSAO_API);
+
+     fecharModais();
+
+     atualizarTopo();
+
+     atualizarContagem();
+
+}
+
 exForm.addEventListener('submit', e => {
 
      e.preventDefault();
+
+     if (USAR_API) {
+
+          excluirContaApi();
+
+          return;
+
+     }
 
 
 
@@ -2655,7 +2744,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   const ler = () => { try { return JSON.parse(localStorage.getItem(LS)) || vazio(); } catch (e) { return vazio(); } };
   const gravar = d => { try { localStorage.setItem(LS, JSON.stringify(d)); return true; } catch (e) { return false; } };
   const uid = () => 'p' + Date.now() + Math.random().toString(36).slice(2, 6);
-  const eu = () => { const s = sessaoAtual(); return s ? { email: s.email, nome: s.nome, tipo: s.tipo, token: s.token } : null; };
+  const eu = () => { const s = sessaoAtual(); return s ? { email: s.email, nome: s.nome, tipo: s.tipo, token: s.token, id: s.id } : null; };
   const tk = () => (eu() || {}).token;
   const $ = id => document.getElementById(id);
   const brl = v => (v !== '' && v != null) ? 'R$ ' + Number(v).toLocaleString('pt-BR') : 'A combinar';
@@ -2669,6 +2758,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
         .map(p => ({ ...p, cliente_nome: p.cliente.nome, cliente_email: p.cliente.email }));
     },
     async enviar(tipo, corpo) {
+      if (tipo === 'solicitacao' && (eu() || {}).tipo === 'cliente') return { ok: false, erro: 'Clientes não podem pedir para realizar serviços.' };
       if (PROP_API) {
         const rota = { projeto: '/projetos', proposta: '/propostas', solicitacao: '/solicitacoes' }[tipo];
         const r = await apiFetch(rota, { metodo: 'POST', corpo, token: tk() });
@@ -2681,22 +2771,22 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       if (tipo === 'solicitacao') {
         if (d.solicitacoes.some(s => s.projeto_id === corpo.projeto_id && s.freelancer.email === e.email))
           return { ok: false, erro: 'Você já enviou uma solicitação para este projeto.' };
-        d.solicitacoes.push({ ...base, freelancer: { email: e.email, nome: e.nome } });
+        d.solicitacoes.push({ ...base, freelancer: { email: e.email, nome: e.nome, chave: String(e.id ?? e.email) } });
       }
       return gravar(d) ? { ok: true } : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
     },
     async caixa() {
       if (PROP_API) { const r = await apiFetch('/caixa-de-entrada', { token: tk() }); return r.ok && r.dados ? r.dados : { recebidas: [], enviadas: [] }; }
-      const d = ler(), me = eu().email, rec = [], env = [];
+      const d = ler(), me = eu().email, meuId = String(eu().id ?? ''), rec = [], env = [];
       d.propostas.forEach(p => {
         const it = { id: p.id, tipo: 'proposta', titulo: p.titulo, descricao: p.descricao, valor: p.valor, prazo: p.prazo, status: p.status, criadaEm: p.criadaEm };
-        if (p.para.chave === me) rec.push({ ...it, pessoa: p.de.nome });
+        if (String(p.para.chave) === me || (meuId && String(p.para.chave) === meuId)) rec.push({ ...it, pessoa: p.de.nome });
         if (p.de.email === me) env.push({ ...it, pessoa: p.para.nome, freelancer_chave: p.para.chave });
       });
       d.solicitacoes.forEach(s => {
         const pr = d.projetos.find(x => x.id === s.projeto_id) || {};
         const it = { id: s.id, tipo: 'solicitacao', titulo: 'Projeto: ' + (pr.titulo || '—'), descricao: s.descricao, valor: s.valor, status: s.status, criadaEm: s.criadaEm };
-        if (pr.cliente && pr.cliente.email === me) rec.push({ ...it, pessoa: s.freelancer.nome, freelancer_chave: s.freelancer.email });
+        if (pr.cliente && pr.cliente.email === me) rec.push({ ...it, pessoa: s.freelancer.nome, freelancer_chave: s.freelancer.chave || s.freelancer.email });
         if (s.freelancer.email === me) env.push({ ...it, pessoa: pr.cliente ? pr.cliente.nome : '—' });
       });
       const o = (a, b) => b.criadaEm.localeCompare(a.criadaEm);
@@ -2736,7 +2826,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
         <div id="pCampoTitulo"><label for="pT">Título</label><input type="text" id="pT" maxlength="80"></div>
         <div><label for="pD" id="pDL">Descrição</label><textarea id="pD" maxlength="600"></textarea></div>
         <div class="row2">
-          <div><label for="pV">Valor (R$)</label><input type="number" id="pV" min="0" step="1"></div>
+          <div id="pCampoValor"><label for="pV">Valor (R$)</label><input type="number" id="pV" min="0" step="1"></div>
           <div id="pCampoPrazo"><label for="pP">Prazo</label><input type="date" id="pP"></div>
         </div>
         <div id="pMsg" class="auth-msg" role="alert"></div>
@@ -2764,9 +2854,9 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
 
   // ---------- formulário (projeto, proposta, solicitação) ----------
   const MODOS = {
-    projeto:    { titulo: 'Publicar projeto', sub: 'Descreva o serviço que você precisa. Freelancers poderão pedir para realizá-lo.', campoTitulo: true, rotulo: 'Descrição do serviço', btn: 'Publicar', prazo: true },
-    proposta:   { titulo: 'Enviar proposta', sub: '', campoTitulo: true, rotulo: 'Detalhes da proposta', btn: 'Enviar proposta', prazo: true },
-    solicitacao:{ titulo: 'Quero realizar este serviço', sub: '', campoTitulo: false, rotulo: 'Sua mensagem ao cliente', btn: 'Enviar solicitação', prazo: false }
+    projeto:    { titulo: 'Publicar projeto', sub: 'Descreva o serviço. Os freelancers poderão pedir para realizá-lo.', campoTitulo: true, rotulo: 'Descrição do serviço', btn: 'Publicar', prazo: true, valor: false },
+    proposta:   { titulo: 'Enviar proposta', sub: '', campoTitulo: true, rotulo: 'Detalhes da proposta', btn: 'Enviar proposta', prazo: true, valor: false },
+    solicitacao:{ titulo: 'Quero realizar este serviço', sub: '', campoTitulo: false, rotulo: 'Sua mensagem ao cliente', btn: 'Enviar solicitação', prazo: false, valor: false }
   };
   let modo = null, ctx = null;
 
@@ -2782,6 +2872,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     $('pBtn').textContent = cfg.btn;
     $('pCampoTitulo').classList.toggle('hidden', !cfg.campoTitulo);
     $('pCampoPrazo').classList.toggle('hidden', !cfg.prazo);
+    $('pCampoValor').classList.toggle('hidden', cfg.valor === false);
     $('modalProp').classList.add('open');
     (cfg.campoTitulo ? $('pT') : $('pD')).focus();
   }
@@ -2822,7 +2913,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       return `<div class="card">
         <h3>${esc(p.titulo)}</h3><div class="role">Publicado por ${esc(p.cliente_nome)}</div>
         <p class="desc">${esc(p.descricao)}</p><p class="meta">Prazo: ${esc(dt(p.prazo))}</p>
-        <div class="card-foot"><span class="rate">${esc(brl(p.valor))}</span>${botao}</div></div>`;
+        <div class="card-foot"><span class="rate">A combinar</span>${botao}</div></div>`;
     }).join('');
   }
 
@@ -2833,12 +2924,16 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     if (p) {
       const s = eu();
       if (!s) { entrar(); return; }
-      if (s.tipo === 'freelancer') return;
+      if (p.dataset.chave === s.email || (s.id != null && p.dataset.chave === String(s.id))) return;
       abrirForm('proposta', { chave: p.dataset.chave, nome: p.dataset.nome }, 'Para: ' + p.dataset.nome);
       return;
     }
     const s2 = e.target.closest('[data-solicitar]');
-    if (s2) abrirForm('solicitacao', { projetoId: s2.dataset.solicitar }, 'Projeto: ' + s2.dataset.titulo);
+    if (s2) {
+      const u = eu();
+      if (u && u.tipo === 'cliente') return; // cliente só contrata e publica projetos
+      abrirForm('solicitacao', { projetoId: s2.dataset.solicitar }, 'Projeto: ' + s2.dataset.titulo);
+    }
   });
   $('btnNovoProjeto').addEventListener('click', () => abrirForm('projeto'));
 
@@ -2870,7 +2965,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       return `<div class="job"><div class="perfil-foto" style="width:36px;height:36px;"></div>
         <div class="job-info" style="flex:1;min-width:0;">
           <h4>${esc(it.titulo)} <span class="st ${esc(it.status)}">${esc(ROT[it.status] || it.status)}</span></h4>
-          <span>${recebida ? 'De' : 'Para'} ${esc(it.pessoa)} · ${esc(brl(it.valor))}${it.prazo ? ' · Prazo ' + esc(dt(it.prazo)) : ''}</span>
+          <span>${recebida ? 'De' : 'Para'} ${esc(it.pessoa)} · Valor a negociar no chat${it.prazo ? ' · Prazo ' + esc(dt(it.prazo)) : ''}</span>
           <div style="margin-top:6px;font-size:14px;">${esc(it.descricao)}</div>
         </div>
         <div class="job-acoes">${acoes}</div></div>`;
@@ -2920,7 +3015,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
 
   function aoMudarSessao() {
     const s = eu();
-    $('btnNovoProjeto').classList.toggle('hidden', !!(s && s.tipo === 'freelancer'));
     renderProjetos(); atualizarBadge();
   }
   const topoOriginal = window.atualizarTopo;
@@ -2981,16 +3075,28 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
 
   // ---------- cards e filtro do destaque ----------
   window.fpEstrelas = f => {
-    const r = resumo(chaveDe(f));
+    let r;
+    try { r = resumo(chaveDe(f)); } catch (erro) { console.error('Erro nas avaliações:', erro); return ''; }
     if (!r.total) return '<div class="av-linha av-vazio">Sem avaliações ainda</div>';
     return `<button type="button" class="av-linha av-link" data-ver="${esc(chaveDe(f))}" data-nome="${esc(f.nome)}"><span class="stars">${estr(r.media)}</span> <b>${fmt(r.media)}</b> <span>(${r.total})</span></button>`;
   };
-  const PROFISSOES = ['Design gráfico', 'Desenvolvimento web', 'Redação e conteúdo', 'Edição de vídeo', 'Fotografia', 'Marketing digital', 'Tradução', 'Música e áudio', 'Consultoria', 'Outros'];
-  const CIDADES = ['São Paulo', 'Campinas', 'Santos', 'Sorocaba', 'Ribeirão Preto', 'São José dos Campos', 'Sumaré', 'Osasco', 'Guarulhos', 'São Bernardo do Campo', 'Santo André', 'Jundiaí', 'Piracicaba', 'Bauru', 'Mogi das Cruzes', 'São José do Rio Preto', 'Taubaté', 'Limeira', 'Americana', 'Outra cidade'];
+  const PROFISSOES = ['Análise de dados', 'Animação e motion design', 'Arquitetura e design de interiores', 'Assistência virtual', 'Atendimento ao cliente', 'Aulas particulares', 'Beleza e estética', 'Consultoria empresarial', 'Contabilidade e finanças', 'Culinária e confeitaria', 'Design de UX/UI', 'Design gráfico', 'Desenvolvimento de aplicativos', 'Desenvolvimento web', 'Edição de fotos', 'Edição de vídeo', 'Educação física e treinos', 'Engenharia', 'Filmagem', 'Fotografia', 'Gestão de redes sociais', 'Ilustração', 'Jurídico', 'Locução e dublagem', 'Marketing digital', 'Modelagem 3D', 'Moda e costura', 'Música e áudio', 'Produção de eventos', 'Programação de jogos', 'Psicologia e coaching', 'Redação e conteúdo', 'Revisão de textos', 'Segurança da informação', 'SEO', 'Suporte de TI', 'Tradução'].sort((a, b) => a.localeCompare(b, 'pt-BR')).concat('Outros');
+  const CIDADES = ['São Paulo', 'Campinas', 'Santos', 'Sorocaba', 'Ribeirão Preto', 'São José dos Campos', 'Sumaré', 'Osasco', 'Guarulhos', 'São Bernardo do Campo', 'Santo André', 'Jundiaí', 'Piracicaba', 'Bauru', 'Mogi das Cruzes', 'São José do Rio Preto', 'Taubaté', 'Limeira', 'Americana', 'Barueri', 'Carapicuíba', 'Diadema', 'São Caetano do Sul', 'Mauá', 'Suzano', 'Franca', 'Marília', 'Presidente Prudente', 'Araraquara', 'São Carlos', 'Indaiatuba', 'Cotia', 'Itaquaquecetuba', 'Hortolândia', "Santa Bárbara d'Oeste", 'Praia Grande', 'Guarujá', 'São Vicente', 'Bragança Paulista', 'Atibaia', 'Araçatuba', 'Botucatu', 'Rio Claro', 'Jacareí', 'Guaratinguetá', 'Itu', 'Votorantim', 'Valinhos', 'Vinhedo', 'Ourinhos'].sort((a, b) => a.localeCompare(b, 'pt-BR')).concat('Outra cidade');
   let catSel = '', cidSel = '', catT = '', cidT = '', baseVazia = false;
   const opcoes = (arr, ph) => '<option value="">' + ph + '</option>' + arr.map(x => '<option>' + esc(x) + '</option>').join('');
   if ($('cadProfissao')) $('cadProfissao').innerHTML = opcoes(PROFISSOES, 'Selecione');
   if ($('cadCidade')) $('cadCidade').innerHTML = opcoes(CIDADES, 'Selecione');
+
+  // busca da tela inicial: escolhe profissão e cidade e mostra os melhores no destaque
+  const heroProf = $('heroProf'), heroCid = $('heroCidade');
+  if (heroProf) heroProf.innerHTML = opcoes(PROFISSOES, 'Todas as profissões');
+  if (heroCid) heroCid.innerHTML = opcoes(CIDADES, 'Todas as cidades');
+  const irParaDestaque = (cat, cid) => { catSel = cat; cidSel = cid; renderGrid(); $('freelancers').scrollIntoView({ behavior: 'smooth' }); };
+  if ($('heroBuscar')) $('heroBuscar').addEventListener('click', () => irParaDestaque(heroProf.value, heroCid.value));
+  document.addEventListener('click', e => {
+    const chip = e.target.closest('[data-cat]');
+    if (chip) { if (heroProf) heroProf.value = chip.dataset.cat; irParaDestaque(chip.dataset.cat, heroCid ? heroCid.value : ''); }
+  });
 
   const ordenar = arr => arr.map(f => ({ f, r: resumo(chaveDe(f)) }))
     .sort((a, b) => b.r.media - a.r.media || b.r.total - a.r.total || String(a.f.nome).localeCompare(String(b.f.nome), 'pt-BR')).map(x => x.f);
@@ -3000,11 +3106,18 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
 
   // destaque: os 6 melhores (respeitando profissão e cidade escolhidas)
   window.fpFiltrarDestaque = lista => {
-    const saida = ordenar(lista.filter(f => passa(f, catSel, cidSel))).slice(0, MAX);
-    desenharFiltros();
-    if ($('telaFreelancers').classList.contains('open')) renderTodos();
-    baseVazia = !lista.length;
-    return saida;
+    try {
+      const saida = ordenar(lista.filter(f => passa(f, catSel, cidSel))).slice(0, MAX);
+      desenharFiltros();
+      if ($('telaFreelancers').classList.contains('open')) renderTodos();
+      baseVazia = !lista.length;
+      return saida;
+    } catch (erro) {
+      // se algo falhar no ranking ou nos filtros, os freelancers continuam aparecendo
+      console.error('Erro no destaque dos freelancers:', erro);
+      baseVazia = !lista.length;
+      return lista.slice(0, MAX);
+    }
   };
   window.fpMsgVazio = () => baseVazia ? 'Nenhum freelancer cadastrado ainda.' : 'Nenhum freelancer encontrado com esses filtros.';
   function desenharFiltros() {

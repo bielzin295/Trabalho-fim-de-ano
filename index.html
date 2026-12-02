@@ -1,19 +1,23 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light">
 <head>
 <meta charset="UTF-8">
+<meta name="color-scheme" content="only light">
+<meta name="supported-color-schemes" content="light only">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Freelancer Paulista — freelancers de São Paulo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Open+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header>
   <div class="navbar">
-    <a class="logo" href="#" id="logoInicio"><span class="logo-mark"></span>Freelancer Paulista</a>
+    <a class="logo" href="#" id="logoInicio"><img class="logo-img" src="logo.png" alt="Logo Freelancer Paulista"><span class="logo-txt">Freelancer Paulista</span></a>
     <nav>
       <a href="#como-funciona">Como funciona</a>
       <a href="#freelancers">Freelancers</a>
@@ -36,22 +40,34 @@
   </div>
 </header>
 
-<div class="wrap">
-  <section class="hero" style="border:none;padding-top:88px;">
+<section class="hero-band">
+  <div class="wrap hero">
     <div>
-      <h1>Conectando quem precisa a quem sabe fazer.</h1>
-      <p>Freelancers e clientes do estado de São Paulo, num só lugar. Publique uma vaga ou mostre seu trabalho — sem taxas escondidas, sem intermediário complicado.</p>
-      <div class="hero-cta">
+      <h1>Seu próximo projeto começa aqui</h1>
+      <p>Freelancers e clientes do estado de São Paulo, num só lugar. Encontre, converse e avalie, com o valor combinado direto no chat.</p>
+      <div class="hero-busca">
+        <select id="heroProf" aria-label="Profissão"></select>
+        <select id="heroCidade" aria-label="Cidade"></select>
+        <button type="button" class="btn btn-busca" id="heroBuscar">Buscar</button>
+      </div>
+      <div class="hero-chips">
+        <button type="button" class="hero-chip" data-cat="Design gráfico">Design gráfico</button>
+        <button type="button" class="hero-chip" data-cat="Desenvolvimento web">Desenvolvimento web</button>
+        <button type="button" class="hero-chip" data-cat="Redação e conteúdo">Redação</button>
+        <button type="button" class="hero-chip" data-cat="Fotografia">Fotografia</button>
+        <button type="button" class="hero-chip" data-cat="Edição de vídeo">Vídeo</button>
+      </div>
+      <div class="hero-cta" style="margin-top:24px;">
         <a class="btn btn-primary" href="#freelancers" id="heroContratar">Quero contratar</a>
         <a class="btn btn-ghost" href="#freelancers" id="heroFreelancer">Sou freelancer</a>
       </div>
     </div>
     <div class="stat-card">
       <div class="stat-row"><span class="stat-label">Freelancers ativos em SP</span><span class="stat-num" id="statFreelancers">0</span></div>
-      <div class="stat-row"><span class="stat-label">Cidades do estado atendidas</span><span class="stat-num">38</span></div>
+      <div class="stat-row"><span class="stat-label">Cidades do estado atendidas</span><span class="stat-num">51</span></div>
     </div>
-  </section>
-</div>
+  </div>
+</section>
 
 <section id="freelancers">
   <div class="wrap">
@@ -68,18 +84,24 @@
 
 <section id="como-funciona">
   <div class="wrap">
-    <div class="section-head"><h2>Como funciona</h2></div>
+    <div class="section-head">
+      <div>
+        <h2>Como funciona</h2>
+        <p>Em 4 passos simples, do cadastro até a avaliação. Vale para quem contrata e para quem trabalha.</p>
+      </div>
+    </div>
     <div class="steps">
-      <div class="step"><span class="n">01</span><h3>Descreva o que precisa</h3><p>Conte o escopo, o orçamento e o prazo. Leva menos de dois minutos.</p></div>
-      <div class="step"><span class="n">02</span><h3>Receba propostas</h3><p>Freelancers da área respondem com preço e disponibilidade real.</p></div>
-      <div class="step"><span class="n">03</span><h3>Escolha e comece</h3><p>Combine os detalhes direto com a pessoa escolhida, sem burocracia.</p></div>
+      <div class="step"><span class="n">01</span><h3>Crie sua conta</h3><p>Escolha se você quer contratar (cliente) ou oferecer seus serviços (freelancer). É rápido e simples.</p></div>
+      <div class="step"><span class="n">02</span><h3>Encontre ou publique</h3><p>Clientes procuram freelancers por profissão e cidade, ou publicam o serviço que precisam. Freelancers pedem para realizar os projetos.</p></div>
+      <div class="step"><span class="n">03</span><h3>Combine pelo chat</h3><p>Quando a proposta é aceita, a conversa é liberada. É lá que vocês combinam o valor e o prazo, direto, sem intermediários.</p></div>
+      <div class="step"><span class="n">04</span><h3>Avalie o trabalho</h3><p>Depois do serviço, o cliente dá uma nota de 1 a 5 e deixa um comentário, para ajudar outras pessoas a escolher bem.</p></div>
     </div>
   </div>
 </section>
 
 <footer>
   <div class="wrap" style="display:flex;justify-content:space-between;width:100%;flex-wrap:wrap;gap:12px;">
-    <span>Freelancer Paulista — conectando quem faz e quem precisa, em todo o estado de São Paulo.</span>
+    <span class="rodape-marca"><img class="logo-img logo-rodape" src="logo.png" alt="Logo Freelancer Paulista"><span>Freelancer Paulista — conectando quem faz e quem precisa, em todo o estado de São Paulo.</span></span>
     <span id="year"></span>
   </div>
 </footer>
@@ -112,6 +134,7 @@
     <button class="modal-close" type="button" data-fechar aria-label="Fechar">&times;</button>
     <h2>Criar conta</h2>
     <p id="cadSubtitulo">Cadastre-se para começar.</p>
+    <p class="tela-sub" style="font-size:13px;margin:-8px 0 14px;">Os campos com * são obrigatórios. Só a foto é opcional.</p>
 
     <div class="tipo-switch">
       <button type="button" class="chip" id="tabCliente">Sou cliente</button>
@@ -120,29 +143,29 @@
 
     <form id="cadastroForm" novalidate>
       <div>
-        <label for="cadNome">Nome completo</label>
+        <label for="cadNome">Nome completo <span class="obrig">*</span></label>
         <input type="text" id="cadNome" autocomplete="name" required>
       </div>
       <div>
-        <label for="cadEmail">E-mail</label>
+        <label for="cadEmail">E-mail <span class="obrig">*</span></label>
         <input type="email" id="cadEmail" autocomplete="email" required>
       </div>
       <div class="row2">
         <div>
-          <label for="cadSenha">Senha</label>
+          <label for="cadSenha">Senha <span class="obrig">*</span></label>
           <input type="password" id="cadSenha" autocomplete="new-password" minlength="8" required>
         </div>
         <div>
-          <label for="cadSenha2">Confirmar senha</label>
+          <label for="cadSenha2">Confirmar senha <span class="obrig">*</span></label>
           <input type="password" id="cadSenha2" autocomplete="new-password" minlength="8" required>
         </div>
       </div>
       <div>
-        <label for="cadTelefone">Telefone</label>
+        <label for="cadTelefone">Telefone <span class="obrig">*</span></label>
         <input type="tel" id="cadTelefone" autocomplete="tel" placeholder="(11) 90000-0000" required>
       </div>
       <div>
-        <label for="cadFoto">Foto de perfil</label>
+        <label for="cadFoto">Foto de perfil (opcional)</label>
         <input type="file" id="cadFoto" accept="image/*">
       </div>
 
@@ -150,20 +173,20 @@
       <div id="camposFreelancer" class="hidden" style="display:grid;gap:16px;">
         <div class="row2">
           <div>
-            <label for="cadProfissao">Profissão</label>
+            <label for="cadProfissao">Profissão <span class="obrig">*</span></label>
             <select id="cadProfissao"></select>
           </div>
           <div>
-            <label for="cadCidade">Cidade</label>
+            <label for="cadCidade">Cidade <span class="obrig">*</span></label>
             <select id="cadCidade"></select>
           </div>
         </div>
-        <div>
+        <div class="hidden">
           <label for="cadValorHora">Valor por hora (R$)</label>
           <input type="number" id="cadValorHora" min="0" step="1" placeholder="Ex.: 80">
         </div>
         <div>
-          <label for="cadDescricao">Sobre você</label>
+          <label for="cadDescricao">Sobre você <span class="obrig">*</span></label>
           <textarea id="cadDescricao" maxlength="300" placeholder="Conte brevemente o que você faz."></textarea>
         </div>
       </div>
@@ -220,7 +243,7 @@
       <!-- Tema só para freelancer -->
       <div class="tema hidden" id="perfCamposFreelancer">
         <h3>Perfil profissional</h3>
-        <div>
+        <div class="hidden">
           <label for="perfValorHora">Valor por hora (R$)</label>
           <input type="number" id="perfValorHora" min="0" step="1" placeholder="Ex.: 80">
         </div>
