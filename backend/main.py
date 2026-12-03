@@ -23,7 +23,8 @@ app.add_middleware(
         "http://127.0.0.1:5500",
         "http://127.0.0.1:3000",
         "http://localhost:3000",
-        "http://localhost:5500"
+        "http://localhost:5500",
+        "https://freelancer-paulista.onrender.com"
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -164,4 +165,3 @@ app.include_router(perfis_router)
 app.include_router(projetos_router)
 app.include_router(propostas_router)
 app.include_router(chat_router)
-
