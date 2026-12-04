@@ -184,6 +184,25 @@ def criar_proposta(
             "prazo": proposta.get("prazo")
         })
 
+        # TESTE DA VALIDACAO DA CONTRATACAO
+        if dados.tipo == "contratacao":
+            teste = supabase.rpc(
+                "validar_contratacao",
+                {
+                    "p_cliente_id": proposta["cliente_id"],
+                    "p_freelancer_id": proposta["freelancer_id"]
+                }
+            ).execute()
+
+            print("DEBUG VALIDACAO:", teste.data)
+
+        # TESTE DO USUARIO AUTENTICADO
+        usuario_auth = supabase.auth.get_user()
+        print(
+            "DEBUG AUTH UID:",
+            usuario_auth.user.id if usuario_auth.user else None
+        )
+
         resultado = (
             supabase.table("propostas")
             .insert(proposta)
