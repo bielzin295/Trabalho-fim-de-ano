@@ -345,7 +345,7 @@ function mensagemErroApi(res, padrao) {
      if (typeof detalhe === 'string') return detalhe;
 
      if (Array.isArray(detalhe) && detalhe.length && detalhe[0].msg) {
-          return detalhe[0].msg;
+          return detalhe.map(d => (Array.isArray(d.loc) ? d.loc.filter(x => x !== 'body').join('.') + ': ' : '') + d.msg).join(' | ');
      }
 
      return padrao + ' (erro ' + res.status + ').';
@@ -1141,8 +1141,7 @@ exForm.addEventListener('submit', e => {
 // ============================================================
 
 // Nome do campo que o backend espera ao ENVIAR uma mensagem.
-// Se o Swagger mostrar outro nome (ex.: "conteudo"), troque aqui.
-const CAMPO_TEXTO_MSG = 'texto';
+const CAMPO_TEXTO_MSG = 'conteudo';
 
 const chatLista = document.getElementById('chatLista');
 const chatVazio = document.getElementById('chatVazio');
@@ -1188,11 +1187,17 @@ function formatarHora(iso) {
 
 function normalizarConversa(c) {
      const sessao = sessaoAtual();
-     const souCliente = !sessao || sessao.tipo === 'cliente';
+     const souCliente = c && c.cliente_id != null && meuId() !== null
+          ? String(c.cliente_id) === meuId()
+          : (!sessao || sessao.tipo === 'cliente');
      const outro = pick(c, 'outra_pessoa', 'outro_usuario', 'outro', 'contato');
      let nome = null;
      if (outro && typeof outro === 'object') nome = pick(outro, 'nome', 'name');
      else if (typeof outro === 'string') nome = outro;
+     if (!nome && souCliente && c && c.freelancer_id != null && Array.isArray(freelancersApi)) {
+          const f = freelancersApi.find(x => String(x.id) === String(c.freelancer_id));
+          if (f) nome = f.nome;
+     }
      if (!nome) {
           nome = pick(
                c,
@@ -1206,7 +1211,7 @@ function normalizarConversa(c) {
      let hora = null;
      if (u && typeof u === 'object') {
           previa = pick(u, 'texto', 'conteudo', 'mensagem') || '';
-          hora = pick(u, 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em');
+          hora = pick(u, 'enviado_em', 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em');
      } else {
           previa = u || '';
           hora = pick(c, 'ultima_mensagem_em', 'atualizado_em', 'criado_em', 'criada_em');
@@ -1230,7 +1235,7 @@ function normalizarMensagem(m) {
           id: pick(m, 'id'),
           texto: String(pick(m, 'texto', 'conteudo', 'mensagem') || ''),
           minha,
-          hora: pick(m, 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em')
+          hora: pick(m, 'enviado_em', 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em')
      };
 }
 
@@ -1530,15 +1535,17 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
         }
         const r = await apiFetch('/propostas/', {
           metodo: 'POST',
-          corpo: {
-            tipo: 'contratacao',
-            freelancer_id: corpo.freelancer_id,
-            descricao: corpo.descricao,
-            valor: corpo.valor,
-            prazo: corpo.prazo || null
-          },
+          corpo: Object.assign(
+            {
+              tipo: 'contratacao',
+              freelancer_id: corpo.freelancer_id,
+              descricao: corpo.descricao
+            },
+            corpo.prazo ? { prazo: corpo.prazo } : {}
+          ),
           token: tk()
         });
+        if (!r.ok) console.error('Erro ao enviar proposta:', r.status, r.dados);
         return r.ok
           ? { ok: true }
           : {
@@ -1555,15 +1562,16 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
         }
         const r = await apiFetch('/propostas/', {
           metodo: 'POST',
-          corpo: {
-            tipo: 'solicitacao',
-            projeto_id: corpo.projeto_id,
-            descricao: corpo.descricao,
-            valor: corpo.valor,
-            prazo: null
-          },
+          corpo: Object.assign(
+            {
+              tipo: 'solicitacao',
+              projeto_id: corpo.projeto_id,
+              descricao: corpo.descricao
+            }
+          ),
           token: tk()
         });
+        if (!r.ok) console.error('Erro ao enviar solicitação:', r.status, r.dados);
         return r.ok
           ? { ok: true }
           : {
@@ -1716,7 +1724,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       rotulo: 'Detalhes da proposta',
       btn: 'Enviar proposta',
       prazo: true,
-      valor: true
+      valor: false
     },
     solicitacao: {
       titulo: 'Quero realizar este serviço',
@@ -2142,62 +2150,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   const heroProf = $('heroProf'), heroCid = $('heroCidade');
   if (heroProf) heroProf.innerHTML = opcoes(PROFISSOES, 'Todas as profissões');
   if (heroCid) heroCid.innerHTML = opcoes(CIDADES, 'Todas as cidades');
-  // listas com busca: a pessoa digita e a lista é filtrada (sem acento e sem diferenciar maiúsculas)
-  const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  function tornarBuscavel(sel) {
-    if (!sel || sel.dataset.busca) return;
-    sel.dataset.busca = '1';
-    const ops = [...sel.options];
-    const primeiro = ops[0] ? ops[0].textContent : '';
-    const limpar = primeiro !== 'Selecione';
-    const ph = sel.dataset.ph || (/profiss/i.test(primeiro) ? 'Buscar profissão…' : /cidade/i.test(primeiro) ? 'Buscar cidade…' : primeiro);
-    const box = document.createElement('div');
-    box.className = 'cbx';
-    const inp = document.createElement('input');
-    inp.type = 'text'; inp.className = 'cbx-inp'; inp.placeholder = ph; inp.autocomplete = 'off';
-    inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-label', ph);
-    if (sel.id) {
-      inp.id = sel.id + 'Busca';
-      const lab = document.querySelector('label[for="' + sel.id + '"]');
-      if (lab) lab.htmlFor = inp.id;
-    }
-    const lista = document.createElement('div');
-    lista.className = 'cbx-lista hidden';
-    box.append(inp, lista);
-    sel.after(box);
-    sel.style.display = 'none';
-    const sync = () => { inp.value = sel.value ? sel.options[sel.selectedIndex].textContent : ''; };
-    function desenhar(filtro) {
-      const f = semAcento(filtro || '');
-      const itens = ops.filter(o => o.value && semAcento(o.textContent).includes(f));
-      lista.innerHTML = (limpar ? '<button type="button" class="cbx-op cbx-limpar" data-v="">' + esc(primeiro) + '</button>' : '')
-        + (itens.length
-          ? itens.map(o => '<button type="button" class="cbx-op' + (o.value === sel.value ? ' on' : '') + '" data-v="' + esc(o.value) + '">' + esc(o.textContent) + '</button>').join('')
-          : '<div class="cbx-vazio">Nada encontrado. Tente outra palavra.</div>');
-    }
-    const abrir = filtro => { desenhar(filtro); lista.classList.remove('hidden'); };
-    const fechar = () => lista.classList.add('hidden');
-    function escolher(v) {
-      sel.value = v; sync(); fechar(); inp.blur();
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    inp.addEventListener('focus', () => { inp.select(); abrir(''); });
-    inp.addEventListener('input', () => abrir(inp.value));
-    inp.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); const p = lista.querySelector('.cbx-op:not(.cbx-limpar)'); if (p) escolher(p.dataset.v); }
-      if (e.key === 'Escape') { fechar(); inp.blur(); }
-    });
-    inp.addEventListener('blur', () => setTimeout(() => { fechar(); sync(); }, 150));
-    lista.addEventListener('mousedown', e => e.preventDefault());
-    lista.addEventListener('click', e => { const b = e.target.closest('.cbx-op'); if (b) escolher(b.dataset.v); });
-    sel.addEventListener('fp-sync', sync);
-    if (sel.form) sel.form.addEventListener('reset', () => setTimeout(sync, 0));
-    sync();
-  }
-  if ($('cadProfissao')) $('cadProfissao').dataset.ph = 'Digite para buscar a profissão';
-  if ($('cadCidade')) $('cadCidade').dataset.ph = 'Digite para buscar a cidade';
-  // (desligado: o bloco "Campos com busca por digitação" mais abaixo já cuida desses 4 campos; ligados juntos, cada campo aparecia duas vezes)
-  // ['cadProfissao', 'cadCidade', 'heroProf', 'heroCidade'].forEach(id => tornarBuscavel($(id)));
   const emDigitacao = el => el && el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
   const irParaDestaque = (cat, cid) => { catSel = cat; cidSel = cid; renderGrid(); $('freelancers').scrollIntoView({ behavior: 'smooth' }); };
   if ($('heroBuscar')) $('heroBuscar').addEventListener('click', () => irParaDestaque(heroProf.value, heroCid.value));
@@ -2231,7 +2183,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     if (!el || emDigitacao(el)) return;
     el.innerHTML = caixa('data-f', 'cat', 'Todas as profissões', PROFISSOES, catSel) + caixa('data-f', 'cid', 'Todas as cidades', CIDADES, cidSel)
       + '<button type="button" class="chip" data-todos style="margin-left:auto;">Ver todos os freelancers &rarr;</button>';
-    el.querySelectorAll('select').forEach(tornarBuscavel);
   }
   // tela "Freelancers": todos, do mais para o menos avaliado
   document.body.insertAdjacentHTML('beforeend', `
@@ -2250,7 +2201,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     const tf = $('tfFiltros');
     if (!emDigitacao(tf)) {
       tf.innerHTML = caixa('data-t', 'cat', 'Todas as profissões', PROFISSOES, catT) + caixa('data-t', 'cid', 'Todas as cidades', CIDADES, cidT);
-      tf.querySelectorAll('select').forEach(tornarBuscavel);
     }
     if (USAR_API && !freelancersApiCarregados) { grid.innerHTML = '<p style="color:var(--muted);">Carregando freelancers...</p>'; renderGrid(); return; }
     const base = listaBase();
@@ -2360,8 +2310,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   function montar(q) {
     const sel = atual.select, nq = norm(q);
     const todos = Array.from(sel.options);
-    let achados = todos.filter(o => o.value !== '' && norm(o.textContent).includes(nq));
-    if (nq) achados.sort((a, b) => norm(a.textContent).indexOf(nq) - norm(b.textContent).indexOf(nq));
+    let achados = todos.filter(o => o.value !== '' && norm(o.textContent).startsWith(nq));
     else { const vazio = todos.find(o => o.value === ''); if (vazio) achados.unshift(vazio); }
     itens = achados;
     idx = -1;
@@ -2416,7 +2365,9 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-expanded', 'false');
     const primeira = sel.options[0] ? sel.options[0].textContent : '';
-    input.placeholder = (!primeira || primeira === 'Selecione') ? 'Digite para buscar' : primeira;
+    input.placeholder = /profiss/i.test(primeira + ' ' + sel.id) ? 'Buscar profissão…'
+      : /cidade/i.test(primeira + ' ' + sel.id) ? 'Buscar cidade…'
+      : ((!primeira || primeira === 'Selecione') ? 'Digite para buscar' : primeira);
     if (sel.getAttribute('aria-label')) input.setAttribute('aria-label', sel.getAttribute('aria-label'));
     if (sel.id) {
       input.id = sel.id + 'Busca';
