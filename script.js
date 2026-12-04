@@ -1141,7 +1141,8 @@ exForm.addEventListener('submit', e => {
 // ============================================================
 
 // Nome do campo que o backend espera ao ENVIAR uma mensagem.
-const CAMPO_TEXTO_MSG = 'conteudo';
+// Se o Swagger mostrar outro nome (ex.: "conteudo"), troque aqui.
+const CAMPO_TEXTO_MSG = 'texto';
 
 const chatLista = document.getElementById('chatLista');
 const chatVazio = document.getElementById('chatVazio');
@@ -1187,17 +1188,11 @@ function formatarHora(iso) {
 
 function normalizarConversa(c) {
      const sessao = sessaoAtual();
-     const souCliente = c && c.cliente_id != null && meuId() !== null
-          ? String(c.cliente_id) === meuId()
-          : (!sessao || sessao.tipo === 'cliente');
+     const souCliente = !sessao || sessao.tipo === 'cliente';
      const outro = pick(c, 'outra_pessoa', 'outro_usuario', 'outro', 'contato');
      let nome = null;
      if (outro && typeof outro === 'object') nome = pick(outro, 'nome', 'name');
      else if (typeof outro === 'string') nome = outro;
-     if (!nome && souCliente && c && c.freelancer_id != null && Array.isArray(freelancersApi)) {
-          const f = freelancersApi.find(x => String(x.id) === String(c.freelancer_id));
-          if (f) nome = f.nome;
-     }
      if (!nome) {
           nome = pick(
                c,
@@ -1211,7 +1206,7 @@ function normalizarConversa(c) {
      let hora = null;
      if (u && typeof u === 'object') {
           previa = pick(u, 'texto', 'conteudo', 'mensagem') || '';
-          hora = pick(u, 'enviado_em', 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em');
+          hora = pick(u, 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em');
      } else {
           previa = u || '';
           hora = pick(c, 'ultima_mensagem_em', 'atualizado_em', 'criado_em', 'criada_em');
@@ -1235,7 +1230,7 @@ function normalizarMensagem(m) {
           id: pick(m, 'id'),
           texto: String(pick(m, 'texto', 'conteudo', 'mensagem') || ''),
           minha,
-          hora: pick(m, 'enviado_em', 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em')
+          hora: pick(m, 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em')
      };
 }
 
