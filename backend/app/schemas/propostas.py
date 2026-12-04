@@ -1,13 +1,16 @@
 
 from pydantic import BaseModel
 from typing import Optional, Literal
+from datetime import date
 
 
 class PropostaCreate(BaseModel):
-    projeto_id: str
+    tipo: Literal["solicitacao", "contratacao"]
+    projeto_id: Optional[str] = None
+    freelancer_id: Optional[str] = None
     descricao: str
-    valor: float
-    prazo_dias: Optional[int] = None
+    valor: Optional[float] = None
+    prazo: Optional[date] = None
 
 
 class PropostaStatus(BaseModel):
