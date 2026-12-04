@@ -39,7 +39,6 @@ def buscar_ou_criar_conversa(supabase, proposta):
     cliente_id = proposta.get("cliente_id")
     freelancer_id = proposta.get("freelancer_id")
 
-    # Verificar se já existe conversa para esta proposta
     existente = (
         supabase.table("conversas")
         .select("*")
@@ -51,7 +50,6 @@ def buscar_ou_criar_conversa(supabase, proposta):
     if existente.data:
         return existente.data[0]
 
-    # Tentar aproveitar uma conversa antiga do mesmo projeto
     if projeto_id:
         antigas = (
             supabase.table("conversas")
@@ -74,7 +72,6 @@ def buscar_ou_criar_conversa(supabase, proposta):
                 if atualizada.data:
                     return atualizada.data[0]
 
-    # Criar uma nova conversa
     nova_conversa = {
         "proposta_id": proposta_id,
         "projeto_id": projeto_id,
@@ -178,12 +175,13 @@ def criar_proposta(
             proposta["freelancer_id"] = dados.freelancer_id
             proposta["projeto_id"] = None
 
-        # DEBUG TEMPORÁRIO PARA INVESTIGAR O ERRO RLS
         print("DEBUG PROPOSTA:", {
             "usuario_id": usuario_id,
             "cliente_id": proposta.get("cliente_id"),
             "freelancer_id": proposta.get("freelancer_id"),
-            "tipo": proposta.get("tipo")
+            "tipo": proposta.get("tipo"),
+            "valor": proposta.get("valor"),
+            "prazo": proposta.get("prazo")
         })
 
         resultado = (
@@ -198,10 +196,11 @@ def criar_proposta(
         raise
 
     except Exception as erro:
-        print("ERRO AO CRIAR PROPOSTA:", repr(erro))
+        print("ERRO REAL AO CRIAR PROPOSTA:", repr(erro))
+
         raise HTTPException(
             status_code=400,
-            detail="Erro ao salvar a proposta no banco de dados."
+            detail=str(erro)
         )
 
 
@@ -287,7 +286,6 @@ def caixa_de_entrada(
                     proposta["projeto_id"]
                 )
 
-            # Procurar conversa vinculada à proposta
             conversa_id = None
 
             if proposta.get("status") == "aceita":
@@ -364,7 +362,6 @@ def atualizar_status_proposta(
 
         proposta = resultado.data[0]
 
-        # Quem recebe a proposta é quem pode responder
         if proposta.get("tipo") == "solicitacao":
             destinatario_id = proposta.get("cliente_id")
         else:
@@ -398,7 +395,6 @@ def atualizar_status_proposta(
         proposta_atualizada = atualizado.data[0]
         conversa_id = None
 
-        # Se aceitar, criar ou localizar a conversa automaticamente
         if dados.status == "aceita":
             conversa = buscar_ou_criar_conversa(
                 supabase,
@@ -407,7 +403,6 @@ def atualizar_status_proposta(
 
             conversa_id = conversa["id"]
 
-        # Devolver também o ID da conversa
         resposta = []
 
         for item in atualizado.data:
