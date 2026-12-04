@@ -1,1822 +1,915 @@
 // ============================================================
-
 // CÓDIGO DO SITE
-
 // Menu, login, cadastro, perfil e lista de freelancers
-
 // ============================================================
 
-
-
 // CONFIGURAÇÃO DA API
-
 const USAR_API = true;
-
 const API_URL = 'https://api-freelancer-elqa.onrender.com';
 // Excluir conta pelo back-end: ligue (true) quando existir a rota DELETE /conta
 const EXCLUIR_CONTA_API = false;
-
 // Editar perfil pelo back-end: ligue (true) quando existir a rota PATCH /conta
 // corpo: {nome, telefone, descricao} com o token no header; resposta 200 = ok.
 const EDITAR_PERFIL_API = false;
 
-
-
 document.getElementById('year').textContent = new Date().getFullYear();
 
-
-
 // ----- Janelas -----
-
 const modalLogin = document.getElementById('modalLogin');
-
 const modalCadastro = document.getElementById('modalCadastro');
-
 const modalPerfil = document.getElementById('modalPerfil');
-
 const modalExcluir = document.getElementById('modalExcluir');
-
 const telaChat = document.getElementById('telaChat');
 
-
-
 function fecharModais() {
-
      telaChat.classList.remove('open');
-
      modalLogin.classList.remove('open');
-
      modalCadastro.classList.remove('open');
-
      modalPerfil.classList.remove('open');
-
      modalExcluir.classList.remove('open');
-
 }
-
-
 
 function entrar() {
-
      fecharModais();
-
      document.getElementById('loginMsg').className = 'auth-msg';
-
      modalLogin.classList.add('open');
-
      document.getElementById('loginEmail').focus();
-
 }
-
-
 
 function cadastrarCliente() {
-
      abrirCadastro('cliente');
-
 }
-
-
 
 function cadastrarFreelancer() {
-
      abrirCadastro('freelancer');
-
 }
 
-
-
 document.querySelectorAll('[data-fechar]').forEach(b =>
-
      b.addEventListener('click', fecharModais)
-
 );
-
-
 
 [modalLogin, modalCadastro, modalExcluir].forEach(m => {
-
      m.addEventListener('click', e => {
-
           if (e.target === m) fecharModais();
-
      });
-
 });
-
-
 
 document.addEventListener('keydown', e => {
-
      if (e.key === 'Escape') fecharModais();
-
 });
-
-
 
 // ----- Menu de cadastro -----
-
 const cadastroBtn = document.getElementById('cadastroBtn');
-
 const cadastroMenu = document.getElementById('cadastroMenu');
 
-
-
 cadastroBtn.addEventListener('click', e => {
-
      e.stopPropagation();
-
      cadastroMenu.classList.toggle('open');
-
 });
 
-
-
 document.addEventListener('click', () =>
-
      cadastroMenu.classList.remove('open')
-
 );
-
-
 
 cadastroMenu.addEventListener('click', e => e.stopPropagation());
 
-
-
 const spCities = [
-
      "São Paulo", "Campinas", "Santos", "Sorocaba",
-
      "Ribeirão Preto", "São José dos Campos", "Sumaré", "Osasco"
-
 ];
 
-
-
 // ----- Mensagens -----
-
 function mostrarMsg(el, texto, tipo) {
-
      el.textContent = texto;
-
      el.className = 'auth-msg ' + tipo;
-
 }
 
-
-
 // ----- Tipo de cadastro -----
-
 const camposFreelancer = document.getElementById('camposFreelancer');
-
 const tabCliente = document.getElementById('tabCliente');
-
 const tabFreelancer = document.getElementById('tabFreelancer');
-
 const cadSubtitulo = document.getElementById('cadSubtitulo');
-
-
 
 let tipoConta = 'cliente';
 
-
-
 function aplicarTipo() {
-
      tabCliente.classList.toggle('active', tipoConta === 'cliente');
-
      tabFreelancer.classList.toggle('active', tipoConta === 'freelancer');
 
-
-
      camposFreelancer.classList.toggle(
-
           'hidden',
-
           tipoConta !== 'freelancer'
-
      );
 
-
-
      cadSubtitulo.textContent = tipoConta === 'freelancer'
-
           ? 'Mostre seu trabalho e receba contatos de clientes de todo o estado.'
-
           : 'Encontre freelancers de São Paulo para o seu projeto.';
-
 }
-
-
 
 function abrirCadastro(tipo) {
-
      fecharModais();
-
      tipoConta = tipo;
-
      aplicarTipo();
-
-
 
      document.getElementById('cadMsg').className = 'auth-msg';
-
      modalCadastro.classList.add('open');
-
      document.getElementById('cadNome').focus();
-
 }
-
-
 
 tabCliente.addEventListener('click', () => {
-
      tipoConta = 'cliente';
-
      aplicarTipo();
-
 });
-
-
 
 tabFreelancer.addEventListener('click', () => {
-
      tipoConta = 'freelancer';
-
      aplicarTipo();
-
 });
 
-
-
 // ----- Lista de freelancers -----
-
 function esc(texto) {
-
      return String(texto ?? '').replace(/[&<>"']/g, c => ({
-
           '&': '&amp;',
-
           '<': '&lt;',
-
           '>': '&gt;',
-
           '"': '&quot;',
-
           "'": '&#39;'
-
      }[c]));
-
 }
 
-
-
 // A lista pública vem da API. O chat antigo ainda usa contas locais/e-mail.
-
 let freelancersApi = [];
-
 let carregandoFreelancersApi = false;
-
 let freelancersApiCarregados = false;
 
-
-
 function renderizarCardsFreelancers(lista, alvoGrid) {
-
      const grid = alvoGrid || document.getElementById('freelancerGrid');
-
-
 
      if (!grid) return;
 
-
-
      if (!alvoGrid && window.fpFiltrarDestaque) lista = window.fpFiltrarDestaque(lista);
-
      const sessaoGrid = sessaoAtual();
-
-
 
      const mostrarConversar = true;
 
-
-
      if (!lista.length) {
-
           grid.innerHTML =
-
                '<p style="color:var(--muted);">' + (window.fpMsgVazio ? window.fpMsgVazio() : 'Nenhum freelancer cadastrado ainda.') + '</p>';
-
           return;
-
      }
 
-
-
      grid.innerHTML = lista.map((f, i) => `
-
           <div class="card">
-
                <div class="card-top">
-
                     <div class="perfil-foto" style="width:44px;height:44px;" data-i="${i}"></div>
-
                     <div>
-
                          <h3>${esc(f.nome)}</h3>
-
                          <div class="role">${esc(f.profissao || 'Freelancer')}</div>${f.cidade ? `<div class="role">${esc(f.cidade)}</div>` : ''}${window.fpEstrelas ? window.fpEstrelas(f) : ''}
-
                     </div>
-
                </div>
-
                <p class="desc">
-
                     ${esc(f.descricao) || 'Este freelancer ainda não escreveu uma descrição.'}
-
                </p>
-
                <div class="card-foot">
-
                     <span class="rate">
-
                          Valor a combinar
-
                     </span>
-
                     ${mostrarConversar
-
                          ? `<button class="btn btn-primary btn-proposta" type="button" data-chave="${esc(f.email || f.id)}" data-nome="${esc(f.nome)}">Proposta</button>`
-
                          : ''}
-
                </div>
-
           </div>
-
      `).join('');
 
-
-
      grid.querySelectorAll('.perfil-foto[data-i]').forEach(el => {
-
           pintarFoto(el, lista[Number(el.dataset.i)].foto || null);
-
      });
-
 }
 
-
-
 async function carregarFreelancersApi() {
-
      const grid = document.getElementById('freelancerGrid');
-
-
 
      if (!grid || carregandoFreelancersApi) return;
 
-
-
      carregandoFreelancersApi = true;
-
-
 
      grid.innerHTML = '<p style="color:var(--muted);">Carregando freelancers...</p>';
 
-
-
      try {
-
           const resposta = await fetch(API_URL + '/perfis/freelancers', {
-
                method: 'GET',
-
                headers: { 'Accept': 'application/json' }
-
           });
 
-
-
           if (!resposta.ok) {
-
                throw new Error('A API respondeu com erro ' + resposta.status + '.');
-
           }
-
-
 
           const dados = await resposta.json();
 
-
-
           if (!Array.isArray(dados)) {
-
                throw new Error('A API não retornou uma lista válida de freelancers.');
-
           }
 
-
-
           freelancersApi = dados.map(f => ({
-
                id: f.id,
-
                nome: f.nome,
-
                descricao: f.descricao,
-
                valorHora: f.valor_hora,
-
                foto: null,
-
                email: null,
-
                profissao: f.profissao || null,
-
                cidade: f.cidade || null
-
           }));
-
-
 
           freelancersApiCarregados = true;
 
-
-
           renderizarCardsFreelancers(freelancersApi);
 
-
-
      } catch (erro) {
-
           console.error('Erro ao carregar freelancers da API:', erro);
-
-
 
           grid.innerHTML = '<p style="color:var(--muted);">Não foi possível carregar os freelancers. Confira se o backend está ligado e tente atualizar a página.</p>';
 
-
-
      } finally {
-
           carregandoFreelancersApi = false;
-
      }
-
 }
-
-
 
 function renderGrid() {
-
      if (USAR_API) {
-
           if (freelancersApiCarregados) {
-
                renderizarCardsFreelancers(freelancersApi);
-
           } else {
-
                carregarFreelancersApi();
-
           }
 
-
-
           return;
-
      }
-
-
 
      const lista = lerLS(CHAVE_CONTAS, [])
-
           .filter(c => c.tipo === 'freelancer');
 
-
-
      renderizarCardsFreelancers(lista);
-
 }
-
-
 
 // ----- LocalStorage -----
-
 const CHAVE_CONTAS = 'fp_contas';
-
 const CHAVE_SESSAO = 'fp_sessao';
 
-
-
 function lerLS(chave, padrao) {
-
      try {
-
           return JSON.parse(localStorage.getItem(chave)) ?? padrao;
-
      } catch (e) {
-
           return padrao;
-
      }
-
 }
-
-
 
 function gravarLS(chave, valor) {
-
      try {
-
           localStorage.setItem(chave, JSON.stringify(valor));
-
           return true;
-
      } catch (e) {
-
           return false;
-
      }
-
 }
-
-
 
 function apagarLS(chave) {
-
      try {
-
           localStorage.removeItem(chave);
-
      } catch (e) {}
-
 }
-
-
 
 function buscarConta(email) {
-
      return lerLS(CHAVE_CONTAS, [])
-
           .find(c => c.email === email.toLowerCase());
-
 }
-
-
 
 function salvarConta(conta) {
-
      const contas = lerLS(CHAVE_CONTAS, []);
-
      contas.push(conta);
-
      return gravarLS(CHAVE_CONTAS, contas);
-
 }
 
-
-
 // ----- Comunicação com o backend -----
-
 const CHAVE_SESSAO_API = 'fp_sessao_api';
 
-
-
 async function apiFetch(caminho, { metodo = 'GET', corpo, token } = {}) {
-
      const cabecalhos = {
-
           'Content-Type': 'application/json'
-
      };
 
-
-
      if (token) {
-
           cabecalhos['Authorization'] = 'Bearer ' + token;
-
      }
-
-
 
      let resposta;
 
-
-
      try {
-
           resposta = await fetch(API_URL + caminho, {
-
                method: metodo,
-
                headers: cabecalhos,
-
                body: corpo ? JSON.stringify(corpo) : undefined
-
           });
-
      } catch (e) {
-
           console.error('Falha ao chamar a API:', API_URL + caminho, e);
-
           return {
-
                ok: false,
-
                status: 0,
-
                dados: null,
-
                semConexao: true
-
           };
-
      }
-
-
 
      let dados = null;
 
-
-
      try {
-
           dados = await resposta.json();
-
      } catch (e) {}
 
-
-
      return {
-
           ok: resposta.ok,
-
           status: resposta.status,
-
           dados
-
      };
-
 }
 
-
-
 function mensagemErroApi(res, padrao) {
-
      if (res.semConexao) {
-
           return 'Não foi possível conectar ao servidor (' +
-
                API_URL + '). Confira se o backend está ligado. Se ele estava parado, aguarde cerca de 1 minuto e tente de novo.';
-
      }
-
-
 
      const detalhe = res.dados && res.dados.detail;
 
-
-
      if (typeof detalhe === 'string') return detalhe;
 
-
-
      if (Array.isArray(detalhe) && detalhe.length && detalhe[0].msg) {
-
           return detalhe[0].msg;
-
      }
 
-
-
      return padrao + ' (erro ' + res.status + ').';
-
 }
-
-
 
 function lerTokenDoLogin(dados) {
-
      return dados && typeof dados.access_token === 'string'
-
           ? dados.access_token
-
           : null;
-
 }
 
-
-
 async function buscarPerfilApi(email, token) {
-
      const res = await apiFetch('/perfis/', { token });
-
-
 
      if (!res.ok) return null;
 
-
-
      const lista = Array.isArray(res.dados)
-
           ? res.dados
-
           : (res.dados && Array.isArray(res.dados.data)
-
                ? res.dados.data
-
                : null);
 
-
-
      if (!lista) {
-
           console.warn('Formato do GET /perfis/ não reconhecido:', res.dados);
-
           return null;
-
      }
-
-
 
      return lista.find(p =>
-
           p.email && p.email.toLowerCase() === email.toLowerCase()
-
      ) || null;
-
 }
 
-
-
 async function loginApi(email, senha, dadosCadastro) {
-
      const res = await apiFetch('/login', {
-
           metodo: 'POST',
-
           corpo: { email, senha }
-
      });
 
-
-
      if (!res.ok) {
-
           return { erro: mensagemErroApi(res, 'Não foi possível entrar') };
-
      }
-
-
 
      const token = lerTokenDoLogin(res.dados);
 
-
-
      if (!token) {
-
           console.log('Resposta do /login:', res.dados);
-
           return {
-
                erro: 'O servidor não retornou o token de acesso.'
-
           };
-
      }
 
-
-
      const perfilApi = await buscarPerfilApi(email, token);
-
      const base = dadosCadastro ? { ...(perfilApi || {}), ...dadosCadastro } : (perfilApi || {});
 
-
-
      gravarLS(CHAVE_SESSAO_API, {
-
           token,
-
           email,
-
           id: base.id ?? null,
-
           nome: base.nome || email.split('@')[0],
-
           tipo: base.tipo || null,
-
           telefone: base.telefone || null,
-
           descricao: base.descricao || null,
-
           valorHora: base.valor_hora ?? null
-
      });
-
-
 
      atualizarTopo();
 
-
-
      return { ok: true };
-
 }
-
-
 
 // ----- Sessão atual -----
-
 function sessaoAtual() {
-
      return lerLS(
-
           USAR_API ? CHAVE_SESSAO_API : CHAVE_SESSAO,
-
           null
-
      );
-
 }
 
-
-
 // ============================================================
-
 // CONTADOR DE FREELANCERS
-
 // ============================================================
-
-
 
 async function atualizarContagem() {
-
      const elemento = document.getElementById('statFreelancers');
-
-
 
      if (!elemento) return;
 
-
-
      if (!USAR_API) {
-
           const total = lerLS(CHAVE_CONTAS, [])
-
                .filter(c => c.tipo === 'freelancer').length;
 
-
-
           elemento.textContent = total.toLocaleString('pt-BR');
-
           return;
-
      }
-
-
 
      elemento.textContent = '...';
 
-
-
      const res = await apiFetch('/contagem-freelancers');
 
-
-
      if (!res.ok) {
-
           elemento.textContent = '—';
-
           console.error('Erro ao contar freelancers:', res.dados);
-
           return;
-
      }
-
-
 
      const total = Number(
-
           res.dados && res.dados.total_freelancers
-
      );
 
-
-
      if (!Number.isFinite(total)) {
-
           elemento.textContent = '—';
-
           console.error('Resposta inválida:', res.dados);
-
           return;
-
      }
 
-
-
      elemento.textContent = total.toLocaleString('pt-BR');
-
 }
 
-
-
 // ----- Fotos -----
-
 function lerFoto(arquivo) {
-
      return new Promise((resolve, reject) => {
-
           const leitor = new FileReader();
-
-
 
           leitor.onerror = () => reject();
 
-
-
           leitor.onload = () => {
-
                const img = new Image();
-
-
 
                img.onerror = () => reject();
 
-
-
                img.onload = () => {
-
                     const lado = 256;
-
                     const canvas = document.createElement('canvas');
 
-
-
                     canvas.width = lado;
-
                     canvas.height = lado;
 
-
-
                     const menor = Math.min(img.width, img.height);
-
                     const x = (img.width - menor) / 2;
-
                     const y = (img.height - menor) / 2;
 
-
-
                     canvas.getContext('2d').drawImage(
-
                          img, x, y, menor, menor, 0, 0, lado, lado
-
                     );
 
-
-
                     resolve(canvas.toDataURL('image/jpeg', 0.85));
-
                };
 
-
-
                img.src = leitor.result;
-
           };
 
-
-
           leitor.readAsDataURL(arquivo);
-
      });
-
 }
-
-
 
 function pintarFoto(el, foto) {
-
      if (!el) return;
 
-
-
      if (foto) {
-
           el.classList.remove('sem-foto');
-
           el.style.backgroundImage = 'url(' + foto + ')';
-
           el.innerHTML = '';
-
      } else {
-
           el.classList.add('sem-foto');
-
           el.style.backgroundImage = '';
-
           el.innerHTML = `
-
                <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true">
-
                     <circle cx="12" cy="9" r="4.2" fill="currentColor"/>
-
                     <path d="M3.5 22c0-5 3.8-8 8.5-8s8.5 3 8.5 8z" fill="currentColor"/>
-
                </svg>
-
           `;
-
      }
-
 }
 
-
-
 // ----- Topo do site -----
-
 const areaVisitante = document.getElementById('areaVisitante');
-
 const areaUsuario = document.getElementById('areaUsuario');
-
 const nomeUsuario = document.getElementById('nomeUsuario');
 
-
-
 function atualizarTopo() {
-
      const sessao = sessaoAtual();
 
-
-
      if (sessao) {
-
           nomeUsuario.textContent = 'Olá, ' + sessao.nome.split(' ')[0];
-
-
 
           const conta = USAR_API ? null : buscarConta(sessao.email);
 
-
-
           pintarFoto(
-
                document.getElementById('fotoUsuario'),
-
                conta && conta.foto
-
           );
 
-
-
           areaVisitante.classList.add('hidden');
-
           areaUsuario.classList.remove('hidden');
-
      } else {
-
           areaVisitante.classList.remove('hidden');
-
           areaUsuario.classList.add('hidden');
-
      }
-
-
 
      // depois do cadastro/login, os botões de cadastro da página inicial somem
-
      const ctaInicio = document.querySelector('.hero-cta');
-
      if (ctaInicio) ctaInicio.classList.toggle('hidden', !!sessao);
-
      renderGrid();
-
 }
-
-
 
 function iniciarSessao(conta) {
-
      gravarLS(CHAVE_SESSAO, {
-
           nome: conta.nome,
-
           email: conta.email,
-
           tipo: conta.tipo
-
      });
 
-
-
      atualizarTopo();
-
 }
 
-
-
 // ----- Sair da conta -----
-
 document.getElementById('btnSair').addEventListener('click', () => {
-
      fecharModais();
-
      apagarLS(CHAVE_SESSAO);
-
      apagarLS(CHAVE_SESSAO_API);
-
      atualizarTopo();
-
 });
 
-
-
 // ----- Formulário de login -----
-
 const loginForm = document.getElementById('loginForm');
-
 const loginMsg = document.getElementById('loginMsg');
-
 const cadastroForm = document.getElementById('cadastroForm');
-
 const cadMsg = document.getElementById('cadMsg');
 
-
-
 loginForm.addEventListener('submit', async e => {
-
      e.preventDefault();
 
-
-
      const email = document.getElementById('loginEmail').value.trim();
-
      const senha = document.getElementById('loginSenha').value;
 
-
-
      if (!email || !senha) {
-
           mostrarMsg(loginMsg, 'Preencha e-mail e senha.', 'erro');
-
           return;
-
      }
 
-
-
      if (USAR_API) {
-
           const botao = document.getElementById('btnEntrar');
 
-
-
           botao.disabled = true;
-
           botao.textContent = 'Entrando...';
-
-
 
           const r = await loginApi(email, senha);
 
-
-
           botao.disabled = false;
-
           botao.textContent = 'Entrar';
 
-
-
           if (r.erro) {
-
                mostrarMsg(loginMsg, r.erro, 'erro');
-
                return;
-
           }
 
-
-
           loginForm.reset();
-
           fecharModais();
 
-
-
           atualizarContagem();
-
           return;
-
      }
-
-
 
      const conta = buscarConta(email);
 
-
-
      if (!conta || conta.senha !== senha) {
-
           mostrarMsg(loginMsg, 'E-mail ou senha incorretos.', 'erro');
-
           return;
-
      }
 
-
-
      iniciarSessao(conta);
-
      loginForm.reset();
-
      fecharModais();
-
 });
 
-
-
 // ----- Formulário de cadastro -----
-
 cadastroForm.addEventListener('submit', async e => {
-
      e.preventDefault();
 
-
-
      const nome = document.getElementById('cadNome').value.trim();
-
      const email = document.getElementById('cadEmail').value.trim();
-
      const senha = document.getElementById('cadSenha').value;
-
      const senha2 = document.getElementById('cadSenha2').value;
-
      const telefone = document.getElementById('cadTelefone').value.trim();
-
      const valorHora = document.getElementById('cadValorHora').value;
-
      const descricao = document.getElementById('cadDescricao').value.trim();
      const profissao = document.getElementById('cadProfissao').value;
      const cidade = document.getElementById('cadCidade').value;
 
-
-
      if (!nome || !email || !senha || !senha2 || !telefone) {
-
           mostrarMsg(cadMsg, 'Preencha todos os campos obrigatórios.', 'erro');
-
           return;
-
      }
-
-
 
      if (!/^\S+@\S+\.\S+$/.test(email)) {
-
           mostrarMsg(cadMsg, 'Digite um e-mail válido.', 'erro');
-
           return;
-
      }
-
-
 
      const digitos = telefone.replace(/\D/g, '');
 
-
-
      if (digitos.length < 10 || digitos.length > 11) {
-
           mostrarMsg(
-
                cadMsg,
-
                'Digite um telefone válido com DDD. Ex.: (11) 90000-0000.',
-
                'erro'
-
           );
-
           return;
-
      }
-
-
 
      if (senha.length < 8) {
-
           mostrarMsg(cadMsg, 'A senha precisa ter pelo menos 8 caracteres.', 'erro');
-
           return;
-
      }
-
-
 
      if (senha !== senha2) {
-
           mostrarMsg(cadMsg, 'As senhas não conferem.', 'erro');
-
           return;
-
      }
-
      if (tipoConta === 'freelancer' && (!profissao || !cidade || !descricao)) {
-
           mostrarMsg(cadMsg, 'Preencha a profissão, a cidade e o campo "Sobre você".', 'erro');
-
           return;
-
      }
-
-
 
      if (USAR_API) {
-
           const corpo = {
-
                nome,
-
                email,
-
                senha,
-
                telefone,
-
                tipo: tipoConta
-
           };
 
-
-
           if (tipoConta === 'freelancer') {
-
                if (descricao) corpo.descricao = descricao;
-
                if (profissao) corpo.profissao = profissao;
-
                if (cidade) corpo.cidade = cidade;
-
                if (valorHora) corpo.valor_hora = Number(valorHora);
-
           }
-
-
 
           const botao = document.getElementById('btnCadastrar');
 
-
-
           botao.disabled = true;
-
           botao.textContent = 'Criando conta...';
 
-
-
           const res = await apiFetch('/cadastro', {
-
                metodo: 'POST',
-
                corpo
-
           });
-
-
 
           if (!res.ok) {
-
                botao.disabled = false;
-
                botao.textContent = 'Criar conta';
 
-
-
                mostrarMsg(
-
                     cadMsg,
-
                     mensagemErroApi(res, 'Não foi possível criar a conta'),
-
                     'erro'
-
                );
 
-
-
                return;
-
           }
-
-
 
           const r = await loginApi(email, senha, {
-
                nome,
-
                tipo: tipoConta,
-
                telefone,
-
                descricao: corpo.descricao || null,
-
                valor_hora: corpo.valor_hora ?? null
-
           });
 
-
-
           botao.disabled = false;
-
           botao.textContent = 'Criar conta';
 
-
-
           if (r.erro) {
-
                mostrarMsg(
-
                     cadMsg,
-
                     'Conta criada! Não foi possível entrar automaticamente: ' + r.erro,
-
                     'ok'
-
                );
 
-
-
                return;
-
           }
 
-
-
           cadastroForm.reset();
-
           fecharModais();
 
-
-
           atualizarContagem();
-
           return;
-
      }
-
-
 
      if (buscarConta(email)) {
-
           mostrarMsg(cadMsg, 'Este e-mail já está cadastrado.', 'erro');
-
           return;
-
      }
-
-
 
      let foto = null;
 
-
-
      const arquivoFoto = document.getElementById('cadFoto').files[0];
 
-
-
      if (arquivoFoto) {
-
           if (!arquivoFoto.type.startsWith('image/')) {
-
                mostrarMsg(
-
                     cadMsg,
-
                     'A foto de perfil precisa ser uma imagem (JPG ou PNG).',
-
                     'erro'
-
                );
-
                return;
-
           }
-
-
 
           try {
-
                foto = await lerFoto(arquivoFoto);
-
           } catch (err) {
-
                mostrarMsg(
-
                     cadMsg,
-
                     'Não foi possível ler essa foto. Tente outra imagem.',
-
                     'erro'
-
                );
-
                return;
-
           }
-
      }
-
-
 
      const conta = {
-
           nome,
-
           email: email.toLowerCase(),
-
           senha,
-
           telefone,
-
           tipo: tipoConta,
-
           foto,
-
           valorHora: tipoConta === 'freelancer' && valorHora
-
                ? Number(valorHora)
-
                : null,
-
           descricao: tipoConta === 'freelancer' ? descricao : null,
-
           profissao: tipoConta === 'freelancer' ? profissao : null,
-
           cidade: tipoConta === 'freelancer' ? cidade : null
-
      };
 
-
-
      if (!salvarConta(conta)) {
-
           mostrarMsg(
-
                cadMsg,
-
                'Não foi possível salvar a conta neste navegador.',
-
                'erro'
-
           );
-
           return;
-
      }
 
-
-
      atualizarContagem();
-
      renderGrid();
-
      iniciarSessao(conta);
-
      cadastroForm.reset();
-
      fecharModais();
-
 });
 
-
-
 // ----- Minha conta -----
-
 const perfilForm = document.getElementById('perfilForm');
-
 const perfMsg = document.getElementById('perfMsg');
-
 const fotoPerfilPreview = document.getElementById('fotoPerfilPreview');
-
-
 
 let fotoNova;
 
-
-
 function atualizarConta(email, mudancas) {
-
      const contas = lerLS(CHAVE_CONTAS, []);
-
      const i = contas.findIndex(c => c.email === email);
-
-
 
      if (i === -1) return false;
 
-
-
      contas[i] = { ...contas[i], ...mudancas };
 
-
-
      return gravarLS(CHAVE_CONTAS, contas);
-
 }
 
-
-
 function abrirPerfil() {
-
      const sessao = sessaoAtual();
 
-
-
      const conta = !sessao ? null : USAR_API
-
           ? {
-
                     nome: sessao.nome,
-
                     email: sessao.email,
-
                     telefone: sessao.telefone,
-
                     tipo: sessao.tipo,
-
                     valorHora: sessao.valorHora,
-
                     descricao: sessao.descricao,
-
                     foto: null
-
                }
-
           : buscarConta(sessao.email);
-
-
 
      if (!conta) return;
 
-
-
      fecharModais();
-
      fotoNova = undefined;
-
      perfilForm.reset();
-
-
 
      perfMsg.className = 'auth-msg';
 
-
-
      document.getElementById('perfNome').value = conta.nome;
-
      document.getElementById('perfEmail').value = conta.email;
-
      document.getElementById('perfTelefone').value = conta.telefone || '';
-
-
 
      const ehFreelancer = conta.tipo === 'freelancer';
 
-
-
      document.getElementById('perfCamposFreelancer')
-
           .classList.toggle('hidden', !ehFreelancer);
 
-
-
      document.getElementById('perfSubtitulo').textContent = ehFreelancer
-
           ? 'Veja e atualize as informações do seu cadastro de freelancer.'
-
           : 'Veja e atualize as informações do seu cadastro.';
 
-
-
      if (ehFreelancer) {
-
           document.getElementById('perfValorHora').value =
-
                conta.valorHora ?? '';
 
-
-
           document.getElementById('perfDescricao').value =
-
                conta.descricao || '';
-
      }
-
-
 
      pintarFoto(fotoPerfilPreview, conta.foto);
 
-
-
      perfilForm.querySelectorAll('input:not(#perfEmail), textarea')
-
           .forEach(el => {
-
                el.disabled = USAR_API && !EDITAR_PERFIL_API;
-
           });
 
-
-
      perfilForm.querySelector('button[type=submit]').disabled = USAR_API && !EDITAR_PERFIL_API;
-
      document.getElementById('btnRemoverFoto').disabled = USAR_API;
-
      document.getElementById('btnExcluirConta').disabled = USAR_API && !EXCLUIR_CONTA_API;
 
-
-
      if (USAR_API) {
-
           mostrarMsg(
-
                perfMsg,
-
                (EDITAR_PERFIL_API ? 'Excluir a conta ainda não está disponível no backend.' : (EXCLUIR_CONTA_API ? 'Editar o perfil ainda não está disponível no backend.' : 'Editar o perfil e excluir a conta ainda não estão disponíveis no backend.')),
-
                'ok'
-
           );
-
      }
 
-
-
      if (EDITAR_PERFIL_API && EXCLUIR_CONTA_API) perfMsg.className = 'auth-msg';
-
      modalPerfil.classList.add('open');
-
 }
 
-
-
 document.getElementById('fotoUsuario')
-
      .addEventListener('click', abrirPerfil);
 
-
-
 document.getElementById('perfFoto').addEventListener('change', async e => {
-
      const arquivo = e.target.files[0];
-
-
 
      if (!arquivo) return;
 
-
-
      try {
-
           fotoNova = await lerFoto(arquivo);
-
           pintarFoto(fotoPerfilPreview, fotoNova);
-
           perfMsg.className = 'auth-msg';
-
      } catch (err) {
-
           mostrarMsg(
-
                perfMsg,
-
                'Não foi possível ler essa foto. Tente outra imagem.',
-
                'erro'
-
           );
-
      }
-
 });
-
-
 
 document.getElementById('btnRemoverFoto').addEventListener('click', () => {
-
      fotoNova = null;
-
      document.getElementById('perfFoto').value = '';
-
      pintarFoto(fotoPerfilPreview, null);
-
 });
-
-
 
 async function editarPerfilApi() {
      const sessao = sessaoAtual();
@@ -1854,927 +947,502 @@ async function editarPerfilApi() {
      atualizarTopo();
      mostrarMsg(perfMsg, 'Perfil atualizado!', 'ok');
 }
-
 perfilForm.addEventListener('submit', e => {
      if (USAR_API) { e.preventDefault(); if (EDITAR_PERFIL_API) editarPerfilApi(); return; }
-
      e.preventDefault();
 
-
-
      const sessao = lerLS(CHAVE_SESSAO, null);
-
      const conta = sessao && buscarConta(sessao.email);
-
-
 
      if (!conta) return;
 
-
-
      const nome = document.getElementById('perfNome').value.trim();
-
      const telefone = document.getElementById('perfTelefone').value.trim();
 
-
-
      if (!nome || !telefone) {
-
           mostrarMsg(perfMsg, 'Preencha nome e telefone.', 'erro');
-
           return;
-
      }
-
-
 
      const digitos = telefone.replace(/\D/g, '');
 
-
-
      if (digitos.length < 10 || digitos.length > 11) {
-
           mostrarMsg(
-
                perfMsg,
-
                'Digite um telefone válido com DDD. Ex.: (11) 90000-0000.',
-
                'erro'
-
           );
-
           return;
-
      }
-
-
 
      const mudancas = { nome, telefone };
 
-
-
      if (conta.tipo === 'freelancer') {
-
           const valor = document.getElementById('perfValorHora').value;
 
-
-
           mudancas.valorHora = valor ? Number(valor) : null;
-
           mudancas.descricao = document.getElementById('perfDescricao').value.trim();
-
      }
-
-
 
      if (fotoNova !== undefined) {
-
           mudancas.foto = fotoNova;
-
      }
-
-
 
      if (!atualizarConta(conta.email, mudancas)) {
-
           mostrarMsg(
-
                perfMsg,
-
                'Não foi possível salvar as alterações neste navegador.',
-
                'erro'
-
           );
-
           return;
-
      }
 
-
-
      gravarLS(CHAVE_SESSAO, { ...sessao, nome });
-
      atualizarTopo();
-
      renderGrid();
-
-
 
      fotoNova = undefined;
 
-
-
      mostrarMsg(perfMsg, 'Perfil atualizado!', 'ok');
-
 });
 
-
-
 // ----- Excluir conta -----
-
 const exForm = document.getElementById('exForm');
-
 const exMsg = document.getElementById('exMsg');
-
 const exSenha = document.getElementById('exSenha');
-
-
 
 let exEtapa = 1;
 
-
-
 function abrirExcluir() {
-
      exEtapa = 1;
-
      exForm.reset();
-
      exMsg.className = 'auth-msg';
 
-
-
      document.getElementById('exPasso').textContent =
-
           'Confirmação 1 de 2';
 
-
-
      document.getElementById('exRotulo').textContent =
-
           'Digite sua senha';
-
-
 
      document.getElementById('exBtn').textContent = 'Continuar';
 
-
-
      modalExcluir.classList.add('open');
-
      exSenha.focus();
-
 }
-
-
 
 document.getElementById('btnExcluirConta')
-
      .addEventListener('click', abrirExcluir);
 
-
-
 document.querySelectorAll('[data-fechar-excluir]').forEach(b => {
-
      b.addEventListener('click', () =>
-
           modalExcluir.classList.remove('open')
-
      );
-
 });
-
-
 
 async function excluirContaApi() {
-
      const sessao = sessaoAtual();
-
      if (!sessao || !EXCLUIR_CONTA_API) {
-
           modalExcluir.classList.remove('open');
-
           return;
-
      }
-
      if (!exSenha.value) {
-
           mostrarMsg(exMsg, 'Digite a sua senha.', 'erro');
-
           return;
-
      }
-
      if (exEtapa === 1) {
-
           exEtapa = 2;
-
           exForm.reset();
-
           exMsg.className = 'auth-msg';
-
           document.getElementById('exPasso').textContent = 'Confirmação 2 de 2';
-
           document.getElementById('exRotulo').textContent = 'Digite sua senha novamente para excluir a conta';
-
           document.getElementById('exBtn').textContent = 'Excluir definitivamente';
-
           exSenha.focus();
-
           return;
-
      }
-
      const botao = document.getElementById('exBtn');
-
      botao.disabled = true;
-
      const res = await apiFetch('/conta', {
-
           metodo: 'DELETE',
-
           corpo: { senha: exSenha.value },
-
           token: sessao.token
-
      });
-
      botao.disabled = false;
-
      if (!res.ok) {
-
           mostrarMsg(exMsg, mensagemErroApi(res, 'Não foi possível excluir a conta'), 'erro');
-
           return;
-
      }
-
      apagarLS(CHAVE_SESSAO_API);
-
      fecharModais();
-
      atualizarTopo();
-
      atualizarContagem();
-
 }
-
 exForm.addEventListener('submit', e => {
-
      e.preventDefault();
-
      if (USAR_API) {
-
           excluirContaApi();
-
           return;
-
      }
-
-
 
      const sessao = lerLS(CHAVE_SESSAO, null);
-
      const conta = sessao && buscarConta(sessao.email);
 
-
-
      if (!conta) {
-
           modalExcluir.classList.remove('open');
-
           return;
-
      }
-
-
 
      if (!exSenha.value) {
-
           mostrarMsg(exMsg, 'Digite a sua senha.', 'erro');
-
           return;
-
      }
-
-
 
      if (exSenha.value !== conta.senha) {
-
           mostrarMsg(exMsg, 'Senha incorreta.', 'erro');
-
           return;
-
      }
-
-
 
      if (exEtapa === 1) {
-
           exEtapa = 2;
-
           exForm.reset();
-
           exMsg.className = 'auth-msg';
 
-
-
           document.getElementById('exPasso').textContent =
-
                'Confirmação 2 de 2';
 
-
-
           document.getElementById('exRotulo').textContent =
-
                'Digite sua senha novamente para excluir a conta';
 
-
-
           document.getElementById('exBtn').textContent =
-
                'Excluir definitivamente';
 
-
-
           exSenha.focus();
-
           return;
-
      }
-
-
 
      const restantes = lerLS(CHAVE_CONTAS, [])
-
           .filter(c => c.email !== conta.email);
 
-
-
      gravarLS(CHAVE_CONTAS, restantes);
-
      apagarLS(CHAVE_SESSAO);
 
-
-
      fecharModais();
-
      atualizarTopo();
-
      atualizarContagem();
-
      renderGrid();
-
 });
 
-
-
+// ============================================================
+// MENSAGENS (CHAT) — conectado ao backend
+// Rotas usadas:
+//   GET  /chat/conversas
+//   GET  /chat/conversas/{id}/mensagens
+//   POST /chat/conversas/{id}/mensagens
+// A conversa é criada pelo backend quando o cliente aceita a proposta.
 // ============================================================
 
-// MENSAGENS (CHAT)
-
-// Por enquanto as conversas ficam salvas só neste navegador.
-
-// Quando o backend tiver as rotas de conversas e mensagens,
-
-// só as funções de ler/salvar abaixo precisam ser trocadas.
-
-// ============================================================
-
-const CHAVE_CHAT = 'fp_chat';
-
-
+// Nome do campo que o backend espera ao ENVIAR uma mensagem.
+const CAMPO_TEXTO_MSG = 'conteudo';
 
 const chatLista = document.getElementById('chatLista');
-
 const chatVazio = document.getElementById('chatVazio');
-
 const chatCabeca = document.getElementById('chatCabeca');
-
 const chatMsgs = document.getElementById('chatMsgs');
-
 const chatForm = document.getElementById('chatForm');
-
 const chatTexto = document.getElementById('chatTexto');
 
-
-
 let conversaAberta = null;
+let conversasCache = [];
+let mensagensCache = [];
+let chatTimer = null;
+let chatErro = '';
 
-
-
-function lerConversas() {
-
-     return lerLS(CHAVE_CHAT, []);
-
+function meuId() {
+     const s = sessaoAtual();
+     return s && s.id != null ? String(s.id) : null;
 }
 
-
-
-function salvarConversas(conversas) {
-
-     return gravarLS(CHAVE_CHAT, conversas);
-
+function pick(obj, ...chaves) {
+     if (!obj || typeof obj !== 'object') return null;
+     for (const k of chaves) {
+          if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') return obj[k];
+     }
+     return null;
 }
 
-
-
-function meuEmail() {
-
-     const sessao = sessaoAtual();
-
-     return sessao && sessao.email ? sessao.email.toLowerCase() : null;
-
+function listaDe(dados, ...chaves) {
+     if (Array.isArray(dados)) return dados;
+     const l = pick(dados, ...chaves);
+     return Array.isArray(l) ? l : [];
 }
-
-
-
-function ultimaAtividade(c) {
-
-     const m = c.mensagens[c.mensagens.length - 1];
-
-     return new Date(m ? m.hora : c.criadaEm).getTime();
-
-}
-
-
-
-function conversasDoUsuario() {
-
-     const eu = meuEmail();
-
-
-
-     return lerConversas()
-
-          .filter(c => c.cliente.email === eu || c.freelancer.email === eu)
-
-          .sort((a, b) => ultimaAtividade(b) - ultimaAtividade(a));
-
-}
-
-
-
-function outraParte(c) {
-
-     return c.cliente.email === meuEmail()
-
-          ? { ...c.freelancer, papel: 'Freelancer' }
-
-          : { ...c.cliente, papel: 'Cliente' };
-
-}
-
-
-
-function fotoDoUsuario(email) {
-
-     if (USAR_API) return null;
-
-     const conta = buscarConta(email);
-
-     return conta ? conta.foto : null;
-
-}
-
-
 
 function formatarHora(iso) {
-
+     if (!iso) return '';
      const d = new Date(iso);
-
-
-
+     if (isNaN(d.getTime())) return '';
      if (d.toDateString() === new Date().toDateString()) {
-
-          return d.toLocaleTimeString('pt-BR', {
-
-               hour: '2-digit',
-
-               minute: '2-digit'
-
-          });
-
+          return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
      }
-
-
-
-     return d.toLocaleDateString('pt-BR', {
-
-          day: '2-digit',
-
-          month: '2-digit'
-
-     });
-
+     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 }
 
+function normalizarConversa(c) {
+     const sessao = sessaoAtual();
+     const souCliente = c && c.cliente_id != null && meuId() !== null
+          ? String(c.cliente_id) === meuId()
+          : (!sessao || sessao.tipo === 'cliente');
+     const outro = pick(c, 'outra_pessoa', 'outro_usuario', 'outro', 'contato');
+     let nome = null;
+     if (outro && typeof outro === 'object') nome = pick(outro, 'nome', 'name');
+     else if (typeof outro === 'string') nome = outro;
+     if (!nome && souCliente && c && c.freelancer_id != null && Array.isArray(freelancersApi)) {
+          const f = freelancersApi.find(x => String(x.id) === String(c.freelancer_id));
+          if (f) nome = f.nome;
+     }
+     if (!nome) {
+          nome = pick(
+               c,
+               'outro_nome', 'outra_pessoa_nome', 'pessoa',
+               souCliente ? 'freelancer_nome' : 'cliente_nome',
+               'titulo', 'nome'
+          );
+     }
+     const u = pick(c, 'ultima_mensagem', 'ultima', 'last_message');
+     let previa = '';
+     let hora = null;
+     if (u && typeof u === 'object') {
+          previa = pick(u, 'texto', 'conteudo', 'mensagem') || '';
+          hora = pick(u, 'enviado_em', 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em');
+     } else {
+          previa = u || '';
+          hora = pick(c, 'ultima_mensagem_em', 'atualizado_em', 'criado_em', 'criada_em');
+     }
+     return {
+          id: String(pick(c, 'id', 'conversa_id')),
+          nome: nome || 'Conversa',
+          papel: souCliente ? 'Freelancer' : 'Cliente',
+          previa: String(previa),
+          hora,
+          propostaId: pick(c, 'proposta_id')
+     };
+}
 
+function normalizarMensagem(m) {
+     const remetente = pick(m, 'remetente_id', 'autor_id', 'usuario_id', 'de_id', 'sender_id', 'de');
+     const minha = m && (m.minha === true || m.eh_minha === true || m.is_mine === true)
+          ? true
+          : (remetente !== null && meuId() !== null && String(remetente) === meuId());
+     return {
+          id: pick(m, 'id'),
+          texto: String(pick(m, 'texto', 'conteudo', 'mensagem') || ''),
+          minha,
+          hora: pick(m, 'enviado_em', 'criado_em', 'criadaEm', 'hora', 'created_at', 'enviada_em')
+     };
+}
+
+async function carregarConversas() {
+     const s = sessaoAtual();
+     if (!s) return;
+     const r = await apiFetch('/chat/conversas', { token: s.token });
+     if (!r.ok) {
+          chatErro = mensagemErroApi(r, 'Não foi possível carregar as conversas.');
+          return;
+     }
+     chatErro = '';
+     conversasCache = listaDe(r.dados, 'conversas', 'itens', 'dados')
+          .map(normalizarConversa)
+          .sort((a, b) => (new Date(b.hora || 0)).getTime() - (new Date(a.hora || 0)).getTime());
+     if (!conversasCache.some(c => c.id === conversaAberta)) {
+          conversaAberta = conversasCache.length ? conversasCache[0].id : null;
+          mensagensCache = [];
+     }
+}
+
+async function carregarMensagens() {
+     const s = sessaoAtual();
+     if (!s || !conversaAberta) return;
+     const id = conversaAberta;
+     const r = await apiFetch('/chat/conversas/' + encodeURIComponent(id) + '/mensagens', { token: s.token });
+     if (id !== conversaAberta) return;
+     if (!r.ok) {
+          chatErro = mensagemErroApi(r, 'Não foi possível carregar as mensagens.');
+          return;
+     }
+     chatErro = '';
+     mensagensCache = listaDe(r.dados, 'mensagens', 'itens', 'dados').map(normalizarMensagem);
+}
 
 function renderChat() {
-
-     const eu = meuEmail();
-
-     const conversas = conversasDoUsuario();
-
      const sessao = sessaoAtual();
 
-
-
-     if (!conversas.some(c => c.id === conversaAberta)) {
-
-          conversaAberta = conversas.length ? conversas[0].id : null;
-
-     }
-
-
-
-     // Lista de conversas
-
-     if (!conversas.length) {
-
-          chatLista.innerHTML = '<p class="chat-lista-vazio">Você ainda não tem conversas.</p>';
-
+     if (!conversasCache.length) {
+          chatLista.innerHTML = '<p class="chat-lista-vazio">' +
+               esc(chatErro || 'Você ainda não tem conversas. Elas aparecem aqui depois que uma proposta é aceita.') + '</p>';
      } else {
-
-          chatLista.innerHTML = conversas.map(c => {
-
-               const outra = outraParte(c);
-
-               const ultima = c.mensagens[c.mensagens.length - 1];
-
-
-
-               return `
-
-                    <button type="button" class="chat-item${c.id === conversaAberta ? ' ativa' : ''}" data-id="${esc(c.id)}">
-
-                         <div class="perfil-foto" style="width:44px;height:44px;" data-email="${esc(outra.email)}"></div>
-
-                         <div class="chat-item-txt">
-
-                              <div class="chat-item-linha">
-
-                                   <strong>${esc(outra.nome)}</strong>
-
-                                   <span>${ultima ? esc(formatarHora(ultima.hora)) : ''}</span>
-
-                              </div>
-
-                              <div class="chat-item-previa">${ultima ? esc(ultima.texto) : 'Nenhuma mensagem ainda'}</div>
-
+          chatLista.innerHTML = conversasCache.map(c => `
+               <button type="button" class="chat-item${c.id === conversaAberta ? ' ativa' : ''}" data-id="${esc(c.id)}">
+                    <div class="perfil-foto" style="width:44px;height:44px;"></div>
+                    <div class="chat-item-txt">
+                         <div class="chat-item-linha">
+                              <strong>${esc(c.nome)}</strong>
+                              <span>${esc(formatarHora(c.hora))}</span>
                          </div>
-
-                    </button>
-
-               `;
-
-          }).join('');
-
-
-
-          chatLista.querySelectorAll('.perfil-foto[data-email]').forEach(el => {
-
-               pintarFoto(el, fotoDoUsuario(el.dataset.email));
-
-          });
-
+                         <div class="chat-item-previa">${c.previa ? esc(c.previa) : 'Nenhuma mensagem ainda'}</div>
+                    </div>
+               </button>
+          `).join('');
+          chatLista.querySelectorAll('.perfil-foto').forEach(el => pintarFoto(el, null));
      }
 
-
-
-     // Conversa aberta
-
-     const atual = conversas.find(c => c.id === conversaAberta);
-
-
-
+     const atual = conversasCache.find(c => c.id === conversaAberta);
      chatVazio.classList.toggle('hidden', !!atual);
-
      chatCabeca.classList.toggle('hidden', !atual);
-
      chatMsgs.classList.toggle('hidden', !atual);
-
      chatForm.classList.toggle('hidden', !atual);
 
-
-
      if (!atual) {
-
-          chatVazio.textContent = sessao && sessao.tipo === 'freelancer'
-
-               ? 'Quando um cliente falar com você, a conversa aparece aqui.'
-
-               : 'Escolha um freelancer na lista e clique em "Conversar" para começar.';
-
+          chatVazio.textContent = chatErro || (sessao && sessao.tipo === 'freelancer'
+               ? 'Quando um cliente aceitar sua solicitação, a conversa aparece aqui.'
+               : 'Quando você aceitar uma solicitação, a conversa aparece aqui.');
           return;
-
      }
 
+     document.getElementById('chatNome').textContent = atual.nome;
+     document.getElementById('chatPapel').textContent = atual.papel;
+     pintarFoto(document.getElementById('chatAvatar'), null);
 
-
-     const outra = outraParte(atual);
-
-
-
-     document.getElementById('chatNome').textContent = outra.nome;
-
-     document.getElementById('chatPapel').textContent = outra.papel;
-
-     pintarFoto(document.getElementById('chatAvatar'), fotoDoUsuario(outra.email));
-
-
-
-     chatMsgs.innerHTML = atual.mensagens.length
-
-          ? atual.mensagens.map(m => `
-
-                    <div class="chat-msg ${m.de === eu ? 'minha' : 'deles'}">
-
-                         <div class="chat-balao">${esc(m.texto)}</div>
-
-                         <div class="chat-hora">${esc(formatarHora(m.hora))}</div>
-
-                    </div>
-
-               `).join('')
-
+     const perto = chatMsgs.scrollHeight - chatMsgs.scrollTop - chatMsgs.clientHeight < 80;
+     const html = mensagensCache.length
+          ? mensagensCache.map(m => `
+               <div class="chat-msg ${m.minha ? 'minha' : 'deles'}">
+                    <div class="chat-balao">${esc(m.texto)}</div>
+                    <div class="chat-hora">${esc(formatarHora(m.hora))}</div>
+               </div>
+          `).join('')
           : '<p class="chat-aviso">Envie a primeira mensagem.</p>';
-
-
-
-     chatMsgs.scrollTop = chatMsgs.scrollHeight;
-
+     if (chatMsgs.dataset.html !== html) {
+          chatMsgs.innerHTML = html;
+          chatMsgs.dataset.html = html;
+          if (perto || !chatMsgs.dataset.rolou) chatMsgs.scrollTop = chatMsgs.scrollHeight;
+          chatMsgs.dataset.rolou = '1';
+     }
 }
 
-
-
-function abrirChat(id) {
-
-     if (!sessaoAtual()) {
-
-          entrar();
-
-          return;
-
-     }
-
-
-
-     fecharModais();
-
-     conversaAberta = id || conversaAberta;
-
+async function atualizarChat() {
+     await carregarConversas();
+     await carregarMensagens();
      renderChat();
-
-     telaChat.classList.add('open');
-
 }
 
+function iniciarAtualizacaoChat() {
+     if (chatTimer) return;
+     chatTimer = setInterval(() => {
+          if (!telaChat.classList.contains('open') || document.hidden) return;
+          atualizarChat();
+     }, 5000);
+}
 
-
-function iniciarConversa(emailFreelancer) {
-
-     const sessao = sessaoAtual();
-
-
-
-     if (!sessao) {
-
+async function abrirChat(id) {
+     if (!sessaoAtual()) {
           entrar();
-
           return;
-
      }
-
-
-
-     const freelancer = lerLS(CHAVE_CONTAS, [])
-
-          .find(c => c.email === emailFreelancer && c.tipo === 'freelancer');
-
-
-
-     if (!freelancer) return;
-
-
-
-     const eu = meuEmail();
-
-     const conversas = lerConversas();
-
-
-
-     let conversa = conversas.find(c =>
-
-          c.cliente.email === eu && c.freelancer.email === freelancer.email
-
-     );
-
-
-
-     if (!conversa) {
-
-          conversa = {
-
-               id: 'c' + Date.now(),
-
-               cliente: { email: eu, nome: sessao.nome },
-
-               freelancer: { email: freelancer.email, nome: freelancer.nome },
-
-               criadaEm: new Date().toISOString(),
-
-               mensagens: []
-
-          };
-
-
-
-          conversas.push(conversa);
-
-          salvarConversas(conversas);
-
-     }
-
-
-
-     abrirChat(conversa.id);
-
-     chatTexto.focus();
-
+     fecharModais();
+     if (id) conversaAberta = String(id);
+     chatMsgs.dataset.rolou = '';
+     chatMsgs.dataset.html = '';
+     chatLista.innerHTML = '<p class="chat-lista-vazio">Carregando conversas...</p>';
+     telaChat.classList.add('open');
+     await atualizarChat();
+     iniciarAtualizacaoChat();
 }
 
-
+// Chamado pelo botão "Conversar" da caixa de entrada (proposta aceita).
+window.fpAbrirConversa = async function (it) {
+     let id = pick(it, 'conversa_id');
+     if (!id && it && it.conversa) id = pick(it.conversa, 'id');
+     await abrirChat(id || null);
+     if (!id && it) {
+          const achada = conversasCache.find(c => c.propostaId != null && String(c.propostaId) === String(it.id));
+          if (achada && achada.id !== conversaAberta) {
+               conversaAberta = achada.id;
+               mensagensCache = [];
+               await carregarMensagens();
+               renderChat();
+          }
+     }
+};
 
 document.getElementById('btnMensagens')
-
      .addEventListener('click', () => abrirChat());
 
-
-
-document.getElementById('freelancerGrid').addEventListener('click', e => {
-
-     const botao = e.target.closest('.btn-conversar');
-
-
-
-     if (!botao) return;
-
-
-
-     if (!sessaoAtual()) {
-
-          entrar();
-
-          return;
-
-     }
-
-
-
-     if (botao.dataset.email) {
-
-          iniciarConversa(botao.dataset.email);
-
-          return;
-
-     }
-
-
-
-     alert('A lista de freelancers já está conectada ao Supabase, mas o chat com esses perfis ainda não foi conectado ao backend.');
-
-});
-
-
-
-chatLista.addEventListener('click', e => {
-
+chatLista.addEventListener('click', async e => {
      const item = e.target.closest('.chat-item');
-
-
-
      if (!item) return;
-
-
-
      conversaAberta = item.dataset.id;
-
+     mensagensCache = [];
+     chatMsgs.dataset.html = '';
+     chatMsgs.dataset.rolou = '';
      renderChat();
-
+     await carregarMensagens();
+     renderChat();
 });
 
-
-
-chatForm.addEventListener('submit', e => {
-
+chatForm.addEventListener('submit', async e => {
      e.preventDefault();
-
-
-
      const texto = chatTexto.value.trim();
+     const s = sessaoAtual();
+     if (!texto || !conversaAberta || !s) return;
 
+     const botao = chatForm.querySelector('button[type=submit]');
+     botao.disabled = true;
+     const r = await apiFetch(
+          '/chat/conversas/' + encodeURIComponent(conversaAberta) + '/mensagens',
+          { metodo: 'POST', corpo: { [CAMPO_TEXTO_MSG]: texto }, token: s.token }
+     );
+     botao.disabled = false;
 
-
-     if (!texto || !conversaAberta) return;
-
-
-
-     const conversas = lerConversas();
-
-     const conversa = conversas.find(c => c.id === conversaAberta);
-
-
-
-     if (!conversa) return;
-
-
-
-     conversa.mensagens.push({
-
-          de: meuEmail(),
-
-          texto,
-
-          hora: new Date().toISOString()
-
-     });
-
-
-
-     if (!salvarConversas(conversas)) {
-
-          chatMsgs.insertAdjacentHTML(
-
-               'beforeend',
-
-               '<p class="chat-aviso">Não foi possível salvar a mensagem neste navegador.</p>'
-
-          );
-
+     if (!r.ok) {
+          chatErro = mensagemErroApi(r, 'Não foi possível enviar a mensagem.');
+          chatMsgs.insertAdjacentHTML('beforeend', '<p class="chat-aviso">' + esc(chatErro) + '</p>');
+          chatMsgs.scrollTop = chatMsgs.scrollHeight;
           return;
-
      }
-
-
 
      chatTexto.value = '';
-
-     renderChat();
-
+     await atualizarChat();
+     chatMsgs.scrollTop = chatMsgs.scrollHeight;
      chatTexto.focus();
-
 });
-
-
 
 // ----- Inicialização -----
-
 atualizarTopo();
-
 atualizarContagem();
-
 renderGrid();
 
-
-
 // ----- Logo: voltar ao início -----
-
 document.getElementById('logoInicio').addEventListener('click', e => {
-
      e.preventDefault();
-
      window.scrollTo({ top: 0, behavior: 'smooth' });
-
 });
-
-
 
 // ----- Botões principais -----
-
 document.getElementById('heroContratar').addEventListener('click', e => {
-
      e.preventDefault();
-
      cadastrarCliente();
-
 });
-
-
 
 document.getElementById('heroFreelancer').addEventListener('click', e => {
-
      e.preventDefault();
-
      cadastrarFreelancer();
-
 });
-
 // ============================================================
 // PROJETOS, PROPOSTAS E CAIXA DE ENTRADA
 // Integração com o backend FastAPI
 // ============================================================
-
 (function () {
   const PROP_API = true;
   const LS = 'fp_propostas';
-
   const vazio = () => ({ projetos: [], propostas: [], solicitacoes: [] });
-
   const ler = () => {
     try {
       return JSON.parse(localStorage.getItem(LS)) || vazio();
@@ -2782,7 +1450,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       return vazio();
     }
   };
-
   const gravar = d => {
     try {
       localStorage.setItem(LS, JSON.stringify(d));
@@ -2791,9 +1458,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       return false;
     }
   };
-
   const uid = () => 'p' + Date.now() + Math.random().toString(36).slice(2, 6);
-
   const eu = () => {
     const s = sessaoAtual();
     return s ? {
@@ -2804,32 +1469,24 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       id: s.id
     } : null;
   };
-
   const tk = () => (eu() || {}).token;
   const $ = id => document.getElementById(id);
-
   const brl = v =>
     (v !== '' && v != null)
       ? 'R$ ' + Number(v).toLocaleString('pt-BR')
       : 'A combinar';
-
   const dt = s =>
     s ? new Date(s + 'T12:00:00').toLocaleDateString('pt-BR') : 'Sem prazo';
-
   // ------------------------------------------------------------
   // CAMADA DE DADOS
   // ------------------------------------------------------------
-
   const rep = {
-
     async projetos() {
       const r = await apiFetch('/projetos/', { token: tk() });
-
       if (!r.ok || !Array.isArray(r.dados)) {
         console.error('Erro ao carregar projetos:', r);
         return [];
       }
-
       return r.dados.map(p => ({
         ...p,
         id: p.id,
@@ -2840,14 +1497,11 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
         cliente_email: p.cliente_email || null
       })).filter(p => !p.status || p.status === 'aberto');
     },
-
     async enviar(tipo, corpo) {
       const usuario = eu();
-
       if (!usuario) {
         return { ok: false, erro: 'Faça login para continuar.' };
       }
-
       if (tipo === 'projeto') {
         if (usuario.tipo !== 'cliente') {
           return {
@@ -2855,7 +1509,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
             erro: 'Somente clientes podem publicar projetos.'
           };
         }
-
         const r = await apiFetch('/projetos/', {
           metodo: 'POST',
           corpo: {
@@ -2866,7 +1519,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
           },
           token: tk()
         });
-
         return r.ok
           ? { ok: true }
           : {
@@ -2874,7 +1526,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
               erro: mensagemErroApi(r, 'Não foi possível publicar o projeto.')
             };
       }
-
       if (tipo === 'proposta') {
         if (usuario.tipo !== 'cliente') {
           return {
@@ -2882,7 +1533,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
             erro: 'Somente clientes podem enviar propostas de contratação.'
           };
         }
-
         const r = await apiFetch('/propostas/', {
           metodo: 'POST',
           corpo: {
@@ -2894,7 +1544,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
           },
           token: tk()
         });
-
         return r.ok
           ? { ok: true }
           : {
@@ -2902,7 +1551,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
               erro: mensagemErroApi(r, 'Não foi possível enviar a proposta.')
             };
       }
-
       if (tipo === 'solicitacao') {
         if (usuario.tipo !== 'freelancer') {
           return {
@@ -2910,7 +1558,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
             erro: 'Somente freelancers podem solicitar projetos.'
           };
         }
-
         const r = await apiFetch('/propostas/', {
           metodo: 'POST',
           corpo: {
@@ -2922,7 +1569,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
           },
           token: tk()
         });
-
         return r.ok
           ? { ok: true }
           : {
@@ -2930,20 +1576,16 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
               erro: mensagemErroApi(r, 'Não foi possível enviar a solicitação.')
             };
       }
-
       return { ok: false, erro: 'Tipo de envio inválido.' };
     },
-
     async caixa() {
       const r = await apiFetch('/propostas/caixa-de-entrada', {
         token: tk()
       });
-
       if (!r.ok || !r.dados) {
         console.error('Erro ao carregar caixa de entrada:', r);
         return { recebidas: [], enviadas: [] };
       }
-
       const organizar = lista => (Array.isArray(lista) ? lista : []).map(p => ({
         ...p,
         tipo: p.tipo === 'contratacao' ? 'proposta' : 'solicitacao',
@@ -2957,39 +1599,31 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
         pessoa: p.pessoa || p.freelancer_nome || p.cliente_nome || 'Usuário',
         criadaEm: p.criadaEm || p.criado_em || new Date().toISOString()
       }));
-
       return {
         recebidas: organizar(r.dados.recebidas),
         enviadas: organizar(r.dados.enviadas)
       };
     },
-
     async responder(it, aceitar) {
       const status = aceitar ? 'aceita' : 'recusada';
-
       const r = await apiFetch('/propostas/' + it.id + '/status', {
         metodo: 'PATCH',
         corpo: { status },
         token: tk()
       });
-
       if (!r.ok) {
         console.error('Erro ao responder proposta:', r);
       }
-
       return { ok: r.ok };
     }
   };
-
   // ------------------------------------------------------------
   // ESTRUTURA DA PÁGINA
   // ------------------------------------------------------------
-
   document.querySelector('nav').insertAdjacentHTML(
     'beforeend',
     '<a href="#projetos">Projetos</a>'
   );
-
   $('como-funciona').insertAdjacentHTML('beforebegin', `
     <section id="projetos">
       <div class="wrap">
@@ -3006,51 +1640,42 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       </div>
     </section>
   `);
-
   $('btnMensagens').insertAdjacentHTML(
     'beforebegin',
     '<button class="btn btn-ghost btn-mensagens" type="button" id="btnCaixa">Caixa de entrada<span class="badge hidden" id="caixaBadge"></span></button>'
   );
-
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal" id="modalProp">
       <div class="modal-box">
         <button class="modal-close" type="button" id="pFechar" aria-label="Fechar">&times;</button>
         <h2 id="pTitulo"></h2>
         <p id="pSub"></p>
-
         <form id="pForm" novalidate>
           <div id="pCampoTitulo">
             <label for="pT">Título</label>
             <input type="text" id="pT" maxlength="80">
           </div>
-
           <div>
             <label for="pD" id="pDL">Descrição</label>
             <textarea id="pD" maxlength="600"></textarea>
           </div>
-
           <div class="row2">
             <div id="pCampoValor">
               <label for="pV">Valor (R$)</label>
               <input type="number" id="pV" min="0" step="1">
             </div>
-
             <div id="pCampoPrazo">
               <label for="pP">Prazo</label>
               <input type="date" id="pP">
             </div>
           </div>
-
           <div id="pMsg" class="auth-msg" role="alert"></div>
-
           <button class="btn btn-primary" type="submit" id="pBtn">
             Enviar
           </button>
         </form>
       </div>
     </div>
-
     <div class="tela" id="telaCaixa">
       <div class="tela-topo">
         <div class="tela-topo-int">
@@ -3062,28 +1687,23 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
           </div>
         </div>
       </div>
-
       <div class="tela-corpo">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button type="button" class="chip active" data-lado="recebidas">Recebidas</button>
           <button type="button" class="chip" data-lado="enviadas">Enviadas</button>
-
           <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="chip active" data-filtro="todas">Todas</button>
             <button type="button" class="chip" data-filtro="pendente">Pendentes</button>
             <button type="button" class="chip" data-filtro="aceita">Aceitas</button>
           </span>
         </div>
-
         <div class="jobs" id="cxLista" style="margin-top:0;"></div>
       </div>
     </div>
   `);
-
   // ------------------------------------------------------------
   // FORMULÁRIOS
   // ------------------------------------------------------------
-
   const MODOS = {
     projeto: {
       titulo: 'Publicar projeto',
@@ -3094,7 +1714,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       prazo: false,
       valor: false
     },
-
     proposta: {
       titulo: 'Enviar proposta',
       sub: '',
@@ -3104,7 +1723,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       prazo: true,
       valor: true
     },
-
     solicitacao: {
       titulo: 'Quero realizar este serviço',
       sub: '',
@@ -3112,59 +1730,44 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       rotulo: 'Sua mensagem ao cliente',
       btn: 'Enviar solicitação',
       prazo: false,
-      valor: true
+      valor: false
     }
   };
-
   let modo = null;
   let ctx = null;
-
   function abrirForm(m, c, subtitulo) {
     if (!eu()) {
       entrar();
       return;
     }
-
     const cfg = MODOS[m];
-
     modo = m;
     ctx = c || {};
-
     $('pForm').reset();
     $('pMsg').className = 'auth-msg';
     $('pTitulo').textContent = cfg.titulo;
     $('pSub').textContent = subtitulo || cfg.sub;
     $('pDL').textContent = cfg.rotulo;
     $('pBtn').textContent = cfg.btn;
-
     $('pCampoTitulo').classList.toggle('hidden', !cfg.campoTitulo);
     $('pCampoPrazo').classList.toggle('hidden', !cfg.prazo);
     $('pCampoValor').classList.toggle('hidden', !cfg.valor);
-
     $('modalProp').classList.add('open');
-
     (cfg.campoTitulo ? $('pT') : $('pD')).focus();
   }
-
   const fecharForm = () => $('modalProp').classList.remove('open');
-
   $('pFechar').addEventListener('click', fecharForm);
-
   $('modalProp').addEventListener('click', e => {
     if (e.target === $('modalProp')) fecharForm();
   });
-
   $('pForm').addEventListener('submit', async e => {
     e.preventDefault();
-
     const cfg = MODOS[modo];
     const msg = $('pMsg');
-
     const titulo = $('pT').value.trim();
     const descricao = $('pD').value.trim();
     const valor = $('pV').value;
     const prazo = $('pP').value;
-
     if ((cfg.campoTitulo && !titulo) || !descricao) {
       mostrarMsg(
         msg,
@@ -3173,76 +1776,57 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       );
       return;
     }
-
     const corpo = {
       descricao,
       valor: valor === '' ? null : Number(valor)
     };
-
     if (cfg.campoTitulo) corpo.titulo = titulo;
     if (cfg.prazo) corpo.prazo = prazo || null;
-
     if (modo === 'proposta') {
       corpo.freelancer_id = ctx.chave;
     }
-
     if (modo === 'solicitacao') {
       corpo.projeto_id = ctx.projetoId;
     }
-
     const b = $('pBtn');
     b.disabled = true;
-
     const r = await rep.enviar(modo, corpo);
-
     b.disabled = false;
-
     if (!r.ok) {
       mostrarMsg(msg, r.erro || 'Não foi possível enviar.', 'erro');
       return;
     }
-
     mostrarMsg(
       msg,
       modo === 'projeto' ? 'Projeto publicado!' : 'Enviado com sucesso!',
       'ok'
     );
-
     setTimeout(fecharForm, 900);
-
     if (modo === 'projeto') renderProjetos();
-
     atualizarBadge();
   });
-
   // ------------------------------------------------------------
   // LISTAGEM DE PROJETOS
   // ------------------------------------------------------------
-
   async function renderProjetos() {
     const grid = $('projetoGrid');
     const e = eu();
-
     const lista = await rep.projetos();
-
     if (!lista.length) {
       grid.innerHTML = '<p style="color:var(--muted);">Nenhum projeto aberto ainda.</p>';
       return;
     }
-
     grid.innerHTML = lista.map(p => {
       // AJUSTE: antes comparava p.cliente_id === e.id; se os dois fossem "undefined" dava "Seu projeto" para todo mundo
       const meu = e && (
         (p.cliente_id != null && e.id != null && String(p.cliente_id) === String(e.id)) ||
         (p.cliente_email && p.cliente_email === e.email)
       );
-
       const botao = meu
         ? '<span class="st">Seu projeto</span>'
         : (e && e.tipo === 'cliente')
           ? ''
           : `<button class="btn btn-primary btn-proposta" type="button" data-solicitar="${esc(p.id)}" data-titulo="${esc(p.titulo)}">Quero realizar</button>`;
-
       return `
         <div class="card">
           <h3>${esc(p.titulo)}</h3>
@@ -3257,49 +1841,37 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       `;
     }).join('');
   }
-
   // ------------------------------------------------------------
   // BOTÕES DOS CARDS DE FREELANCERS E PROJETOS
   // ------------------------------------------------------------
-
   document.addEventListener('click', e => {
     const p = e.target.closest('.btn-proposta[data-chave]');
-
     if (p) {
       const s = eu();
-
       if (!s) {
         entrar();
         return;
       }
-
       if (s.tipo !== 'cliente') {
         // AJUSTE: o aviso ia para a janela de login (fechada), então ninguém via. Agora aparece na tela.
         alert('Somente clientes podem enviar propostas de contratação.');
         return;
       }
-
       if (p.dataset.chave === s.email ||
           (s.id != null && p.dataset.chave === String(s.id))) {
         return;
       }
-
       abrirForm(
         'proposta',
         { chave: p.dataset.chave, nome: p.dataset.nome },
         'Para: ' + p.dataset.nome
       );
-
       return;
     }
-
     const s2 = e.target.closest('[data-solicitar]');
-
     if (s2) {
       const u = eu();
-
       if (u && u.tipo === 'cliente') return;
-
       abrirForm(
         'solicitacao',
         { projetoId: s2.dataset.solicitar },
@@ -3307,58 +1879,43 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       );
     }
   });
-
   $('btnNovoProjeto').addEventListener('click', () => {
     const s = eu();
-
     if (s && s.tipo !== 'cliente') {
       // AJUSTE: mesmo motivo do aviso acima
       alert('Somente clientes podem publicar projetos.');
       return;
     }
-
     abrirForm('projeto');
   });
-
   // ------------------------------------------------------------
   // CAIXA DE ENTRADA
   // ------------------------------------------------------------
-
   const ROT = {
     pendente: 'Pendente',
     aceita: 'Aceita',
     recusada: 'Recusada'
   };
-
   let ladoCx = 'recebidas';
   let filtroCx = 'todas';
   let itensCx = [];
-
   async function renderCaixa() {
     const c = await rep.caixa();
-
     document.querySelectorAll('#telaCaixa [data-lado]').forEach(b => {
       const n = (c[b.dataset.lado] || []).length;
-
       b.textContent =
         (b.dataset.lado === 'recebidas' ? 'Recebidas' : 'Enviadas') +
         ' (' + n + ')';
-
       b.classList.toggle('active', b.dataset.lado === ladoCx);
     });
-
     document.querySelectorAll('#telaCaixa [data-filtro]').forEach(b => {
       b.classList.toggle('active', b.dataset.filtro === filtroCx);
     });
-
     const recebida = ladoCx === 'recebidas';
-
     itensCx = (c[ladoCx] || []).filter(i =>
       filtroCx === 'todas' || i.status === filtroCx
     );
-
     const box = $('cxLista');
-
     if (!itensCx.length) {
       box.innerHTML =
         '<p class="empty">' +
@@ -3368,10 +1925,8 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
             ? 'Nada recebido ainda.'
             : 'Você ainda não enviou nada.') +
         '</p>';
-
       return;
     }
-
     box.innerHTML = itensCx.map((it, i) => {
       const acoes =
         (recebida && it.status === 'pendente')
@@ -3385,68 +1940,56 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
               ${window.fpBotaoAvaliar ? window.fpBotaoAvaliar(it, i, recebida) : ''}
             `
             : '';
-
       return `
         <div class="job">
           <div class="perfil-foto" style="width:36px;height:36px;"></div>
-
           <div class="job-info" style="flex:1;min-width:0;">
             <h4>
               ${esc(it.titulo)}
               <span class="st ${esc(it.status)}">${esc(ROT[it.status] || it.status)}</span>
             </h4>
-
             <span>
               ${recebida ? 'De' : 'Para'} ${esc(it.pessoa)}
               · ${brl(it.valor)}
               ${it.prazo ? ' · Prazo ' + esc(dt(it.prazo)) : ''}
             </span>
-
             <div style="margin-top:6px;font-size:14px;">
               ${esc(it.descricao)}
             </div>
           </div>
-
           <div class="job-acoes">${acoes}</div>
         </div>
       `;
     }).join('');
-
     box.querySelectorAll('.perfil-foto').forEach(el => {
       pintarFoto(el, null);
     });
   }
-
   document.querySelectorAll('#telaCaixa [data-lado]').forEach(b => {
     b.addEventListener('click', () => {
       ladoCx = b.dataset.lado;
       renderCaixa();
     });
   });
-
   document.querySelectorAll('#telaCaixa [data-filtro]').forEach(b => {
     b.addEventListener('click', () => {
       filtroCx = b.dataset.filtro;
       renderCaixa();
     });
   });
-
   $('cxLista').addEventListener('click', async e => {
     const r = e.target.closest('[data-resp]');
     const c = e.target.closest('[data-conversar]');
     const av = e.target.closest('[data-avaliar]');
-
     if (av && window.fpAbrirAvaliar) {
       window.fpAbrirAvaliar(itensCx[Number(av.dataset.avaliar)]);
       return;
     }
-
     if (r) {
       const res = await rep.responder(
         itensCx[Number(r.dataset.i)],
         r.dataset.resp === '1'
       );
-
       if (res.ok) {
         renderCaixa();
         atualizarBadge();
@@ -3454,12 +1997,9 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
         alert('Não foi possível atualizar o status da proposta.');
       }
     }
-
     if (c) {
       const it = itensCx[Number(c.dataset.conversar)];
-
       $('telaCaixa').classList.remove('open');
-
       if (window.fpAbrirConversa) {
         window.fpAbrirConversa(it);
       } else {
@@ -3467,31 +2007,24 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       }
     }
   });
-
   $('cxVoltar').addEventListener('click', () => {
     $('telaCaixa').classList.remove('open');
   });
-
   function abrirCaixa() {
     if (!eu()) {
       entrar();
       return;
     }
-
     fecharModais();
     renderCaixa();
     $('telaCaixa').classList.add('open');
   }
-
   $('btnCaixa').addEventListener('click', abrirCaixa);
-
   $('btnMensagens').classList.add('hidden');
-
   $('abaMsg').addEventListener('click', () => {
     $('telaCaixa').classList.remove('open');
     abrirChat();
   });
-
   document.querySelector('#telaChat .tela-topo-int').insertAdjacentHTML(
     'beforeend',
     `
@@ -3501,59 +2034,44 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       </div>
     `
   );
-
   $('chatAbaProp').addEventListener('click', abrirCaixa);
-
   // ------------------------------------------------------------
   // ATUALIZAÇÃO DO CONTADOR
   // ------------------------------------------------------------
-
   async function atualizarBadge() {
     const bs = [$('caixaBadge')];
-
     if (!eu()) {
       bs.forEach(b => b.classList.add('hidden'));
       return;
     }
-
     const c = await rep.caixa();
-
     const n = (c.recebidas || []).filter(
       i => i.status === 'pendente'
     ).length;
-
     bs.forEach(b => {
       b.textContent = n;
       b.classList.toggle('hidden', !n);
     });
   }
-
   // ------------------------------------------------------------
   // INTEGRAÇÃO COM O RESTANTE DO SCRIPT
   // ------------------------------------------------------------
-
   const fecharOriginal = window.fecharModais;
-
   window.fecharModais = function () {
     fecharOriginal();
     fecharForm();
     $('telaCaixa').classList.remove('open');
   };
-
   function aoMudarSessao() {
     renderProjetos();
     atualizarBadge();
   }
-
   const topoOriginal = window.atualizarTopo;
-
   window.atualizarTopo = function () {
     topoOriginal();
     aoMudarSessao();
   };
-
   aoMudarSessao();
-
   // AJUSTE (novo): a cada 15 segundos atualiza o contador, a lista de projetos e a caixa aberta,
   // para a outra pessoa ver a proposta aceita sem precisar recarregar a página.
   setInterval(() => {
@@ -3562,9 +2080,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     renderProjetos();
     if ($('telaCaixa').classList.contains('open')) renderCaixa();
   }, 15000);
-
 })();
-
 // ============================================================
 // AVALIAÇÕES E DESTAQUE
 // AV_API = false -> guarda no navegador (localStorage).
@@ -3586,7 +2102,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   const estr = m => { const n = Math.round(m); return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n); };
   const fmt = m => m.toFixed(1).replace('.', ',');
   let resumoApi = {}, notaSel = 0, alvo = null;
-
   function resumo(chave) {
     if (AV_API) return resumoApi[chave] || { media: 0, total: 0 };
     const l = ler().filter(a => a.freelancer_chave === chave);
@@ -3615,7 +2130,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     if (i >= 0) d[i] = { ...reg, id: d[i].id }; else d.push(reg);
     return gravar(d) ? { ok: true } : { ok: false, erro: 'Não foi possível salvar neste navegador.' };
   }
-
   // ---------- cards e filtro do destaque ----------
   window.fpEstrelas = f => {
     let r;
@@ -3629,12 +2143,10 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   const opcoes = (arr, ph) => '<option value="">' + ph + '</option>' + arr.map(x => '<option>' + esc(x) + '</option>').join('');
   if ($('cadProfissao')) $('cadProfissao').innerHTML = opcoes(PROFISSOES, 'Selecione');
   if ($('cadCidade')) $('cadCidade').innerHTML = opcoes(CIDADES, 'Selecione');
-
   // busca da tela inicial: escolhe profissão e cidade e mostra os melhores no destaque
   const heroProf = $('heroProf'), heroCid = $('heroCidade');
   if (heroProf) heroProf.innerHTML = opcoes(PROFISSOES, 'Todas as profissões');
   if (heroCid) heroCid.innerHTML = opcoes(CIDADES, 'Todas as cidades');
-
   // listas com busca: a pessoa digita e a lista é filtrada (sem acento e sem diferenciar maiúsculas)
   const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function tornarBuscavel(sel) {
@@ -3698,13 +2210,11 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     const chip = e.target.closest('[data-cat]');
     if (chip) { if (heroProf) { heroProf.value = chip.dataset.cat; heroProf.dispatchEvent(new Event('fp-sync')); } irParaDestaque(chip.dataset.cat, heroCid ? heroCid.value : ''); }
   });
-
   const ordenar = arr => arr.map(f => ({ f, r: resumo(chaveDe(f)) }))
     .sort((a, b) => b.r.media - a.r.media || b.r.total - a.r.total || String(a.f.nome).localeCompare(String(b.f.nome), 'pt-BR')).map(x => x.f);
   const passa = (f, cat, cid) => (!cat || f.profissao === cat) && (!cid || f.cidade === cid);
   const listaBase = () => USAR_API ? freelancersApi : lerLS(CHAVE_CONTAS, []).filter(c => c.tipo === 'freelancer');
   const caixa = (attr, id, ph, arr, atual) => `<select ${attr}="${id}" aria-label="${ph}"><option value="">${ph}</option>${arr.map(x => `<option${x === atual ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
-
   // destaque: os 6 melhores (respeitando profissão e cidade escolhidas)
   window.fpFiltrarDestaque = lista => {
     try {
@@ -3728,7 +2238,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       + '<button type="button" class="chip" data-todos style="margin-left:auto;">Ver todos os freelancers &rarr;</button>';
     el.querySelectorAll('select').forEach(tornarBuscavel);
   }
-
   // tela "Freelancers": todos, do mais para o menos avaliado
   document.body.insertAdjacentHTML('beforeend', `
     <div class="tela" id="telaFreelancers">
@@ -3757,7 +2266,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   $('tfVoltar').addEventListener('click', () => $('telaFreelancers').classList.remove('open'));
   const linkNav = document.querySelector('nav a[href="#freelancers"]');
   if (linkNav) linkNav.addEventListener('click', e => { e.preventDefault(); abrirTodos(); });
-
   // ---------- janelas ----------
   document.body.insertAdjacentHTML('beforeend', `
     <div class="modal" id="modalVerAval"><div class="modal-box">
@@ -3779,7 +2287,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   [$('modalVerAval'), $('modalAval')].forEach(m => m.addEventListener('click', e => { if (e.target === m) fechar(); }));
   const fecharOriginal = window.fecharModais;
   window.fecharModais = function () { fecharOriginal(); fechar(); $('telaFreelancers').classList.remove('open'); };
-
   async function ver(chave, nome) {
     $('vaTitulo').textContent = nome;
     $('vaResumo').textContent = 'Carregando...';
@@ -3792,7 +2299,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       ${a.comentario ? '<p style="margin:6px 0 0;font-size:14px;color:var(--muted);">' + esc(a.comentario) + '</p>' : ''}</div>`).join('');
   }
   function marcar(n) { notaSel = n; document.querySelectorAll('#avEstrelas .av-star').forEach(b => b.classList.toggle('on', Number(b.dataset.n) <= n)); }
-
   window.fpBotaoAvaliar = (it, i, recebida) => {
     const ok = ((it.tipo === 'proposta' && !recebida) || (it.tipo === 'solicitacao' && recebida)) && (it.freelancer_chave || it.freelancer_id);
     return ok ? `<button class="btn btn-ghost btn-proposta" type="button" data-avaliar="${i}">Avaliar</button>` : '';
@@ -3813,23 +2319,19 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     setTimeout(fechar, 900);
     renderGrid();
   });
-
   document.addEventListener('click', e => {
     const v = e.target.closest('[data-ver]');
     if (v) ver(v.dataset.ver, v.dataset.nome);
     if (e.target.closest('[data-todos]')) abrirTodos();
   });
-
   document.addEventListener('change', e => {
     const f = e.target.closest('[data-f]'), t = e.target.closest('[data-t]');
     if (f) { if (f.dataset.f === 'cat') catSel = f.value; else cidSel = f.value; renderGrid(); }
     if (t) { if (t.dataset.t === 'cat') catT = t.value; else cidT = t.value; renderTodos(); }
   });
-
   if (AV_API) carregarResumoApi();
   renderGrid();
 })();
-
 
 // ============================================================
 // BUSCA POR DIGITAÇÃO NAS LISTAS (profissão e cidade)
@@ -3845,10 +2347,8 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   lista.setAttribute('role', 'listbox');
   document.body.appendChild(lista);
   let atual = null, itens = [], idx = -1;
-
   const textoSel = sel => { const o = sel.options[sel.selectedIndex]; return o && o.value ? o.textContent : ''; };
   const sync = sel => { if (sel && sel._input) sel._input.value = textoSel(sel); };
-
   function posicionar() {
     if (!atual) return;
     const r = atual.input.getBoundingClientRect();
@@ -3862,7 +2362,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     if (emCima) { lista.style.top = 'auto'; lista.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
     else { lista.style.bottom = 'auto'; lista.style.top = (r.bottom + 4) + 'px'; }
   }
-
   function montar(q) {
     const sel = atual.select, nq = norm(q);
     const todos = Array.from(sel.options);
@@ -3875,7 +2374,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       ? itens.map((o, i) => '<li role="option" data-i="' + i + '" class="' + (o.value === sel.value ? 'sel' : '') + '">' + esc(o.textContent) + '</li>').join('')
       : '<li class="vazio">Nada encontrado. Tente outra palavra.</li>';
   }
-
   function abrir(sel) {
     atual = { select: sel, input: sel._input };
     montar('');
@@ -3886,7 +2384,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     const marcado = lista.querySelector('.sel');
     if (marcado) marcado.scrollIntoView({ block: 'nearest' });
   }
-
   function fechar() {
     if (!atual) return;
     lista.hidden = true;
@@ -3894,7 +2391,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     sync(atual.select);
     atual = null;
   }
-
   function escolher(i) {
     const o = itens[i];
     if (!o || !atual) return;
@@ -3905,7 +2401,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     input.blur();
     if (mudou) sel.dispatchEvent(new Event('change', { bubbles: true }));
   }
-
   function destacar(novo) {
     const lis = lista.querySelectorAll('li[data-i]');
     if (!lis.length) return;
@@ -3913,7 +2408,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     lis.forEach((li, i) => li.classList.toggle('ativo', i === idx));
     lis[idx].scrollIntoView({ block: 'nearest' });
   }
-
   function pesq(sel) {
     if (sel.dataset.pesq) return;
     sel.dataset.pesq = '1';
@@ -3939,7 +2433,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     caixa.appendChild(input);
     caixa.appendChild(sel);
     input.value = textoSel(sel);
-
     input.addEventListener('focus', () => abrir(sel));
     input.addEventListener('click', () => { if (!atual || atual.select !== sel) abrir(sel); });
     input.addEventListener('input', () => { if (!atual) abrir(sel); montar(input.value); posicionar(); });
@@ -3951,7 +2444,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       else if (e.key === 'Escape' && atual) { e.stopPropagation(); fechar(); }
     });
   }
-
   // não tira o foco do campo ao tocar na lista; escolhe no clique
   lista.addEventListener('mousedown', e => e.preventDefault());
   lista.addEventListener('click', e => {
@@ -3960,7 +2452,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
   });
   document.addEventListener('scroll', e => { if (atual && !lista.contains(e.target)) posicionar(); }, true);
   window.addEventListener('resize', posicionar);
-
   window.fpPesquisavel = pesq;
   const iniciais = '#cadProfissao, #cadCidade, #heroProf, #heroCidade, #filters select, #tfFiltros select';
   document.querySelectorAll(iniciais).forEach(pesq);
@@ -3968,7 +2459,6 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     const el = document.getElementById(id);
     if (el) new MutationObserver(() => el.querySelectorAll('select').forEach(pesq)).observe(el, { childList: true, subtree: true });
   });
-
   // quando o código muda o valor sem o usuário digitar, o texto do campo acompanha
   const cp = document.getElementById('cadProfissao'), cc = document.getElementById('cadCidade');
   const hp = document.getElementById('heroProf'), hc = document.getElementById('heroCidade');

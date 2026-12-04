@@ -21,20 +21,70 @@ class ConversaCreate(BaseModel):
     freelancer_id: UUID
 
 
+# VERIFICAR SE O USUARIO PARTICIPA DA CONVERSA
+def buscar_conversa_participante(supabase, conversa_id, usuario_id):
+    resultado = (
+        supabase.table("conversas")
+        .select("*")
+        .eq("id", str(conversa_id))
+        .limit(1)
+        .execute()
+    )
+
+    if not resultado.data:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversa não encontrada."
+        )
+
+    conversa = resultado.data[0]
+
+    if (
+        conversa.get("cliente_id") != usuario_id
+        and conversa.get("freelancer_id") != usuario_id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Você não participa desta conversa."
+        )
+
+    return conversa
+
+
 # LISTAR CONVERSAS DO USUARIO
 @router.get("/conversas")
 def listar_conversas(
     usuario=Depends(autenticar_usuario)
 ):
     try:
-        resposta = (
-            usuario["supabase"]
-            .table("conversas")
+        supabase = usuario["supabase"]
+        usuario_id = usuario["id"]
+
+        # Buscar conversas em que o usuário é cliente
+        como_cliente = (
+            supabase.table("conversas")
             .select("*")
+            .eq("cliente_id", usuario_id)
             .execute()
         )
 
-        return resposta.data
+        # Buscar conversas em que o usuário é freelancer
+        como_freelancer = (
+            supabase.table("conversas")
+            .select("*")
+            .eq("freelancer_id", usuario_id)
+            .execute()
+        )
+
+        conversas = {}
+
+        for conversa in como_cliente.data:
+            conversas[conversa["id"]] = conversa
+
+        for conversa in como_freelancer.data:
+            conversas[conversa["id"]] = conversa
+
+        return list(conversas.values())
 
     except Exception as erro:
         print("ERRO AO LISTAR CONVERSAS:", repr(erro))
@@ -93,38 +143,43 @@ def criar_conversa(
                 detail="Este projeto não pertence ao cliente logado."
             )
 
-        # Verifica se o freelancer enviou proposta para o projeto
+        # Verifica se existe proposta aceita para este projeto
         proposta = (
             cliente.table("propostas")
             .select("id")
             .eq("projeto_id", projeto_id)
+            .eq("cliente_id", usuario_id)
             .eq("freelancer_id", freelancer_id)
+            .eq("status", "aceita")
+            .limit(1)
             .execute()
         )
 
         if not proposta.data:
             raise HTTPException(
                 status_code=403,
-                detail="Este freelancer ainda não enviou uma proposta para o projeto."
+                detail="Este freelancer não possui uma proposta aceita para o projeto."
             )
 
-        # Verifica se a conversa já existe
+        proposta_id = proposta.data[0]["id"]
+
+        # Verifica se já existe conversa para esta proposta
         existente = (
             cliente.table("conversas")
             .select("*")
-            .eq("projeto_id", projeto_id)
-            .eq("cliente_id", usuario_id)
-            .eq("freelancer_id", freelancer_id)
+            .eq("proposta_id", proposta_id)
+            .limit(1)
             .execute()
         )
 
         if existente.data:
             return existente.data[0]
 
-        # Cria a conversa
+        # Cria a conversa vinculada à proposta aceita
         resposta = (
             cliente.table("conversas")
             .insert({
+                "proposta_id": proposta_id,
                 "projeto_id": projeto_id,
                 "cliente_id": usuario_id,
                 "freelancer_id": freelancer_id
@@ -159,20 +214,14 @@ def listar_mensagens(
 ):
     try:
         cliente = usuario["supabase"]
+        usuario_id = usuario["id"]
 
         # Verifica se o usuario participa da conversa
-        conversa = (
-            cliente.table("conversas")
-            .select("id")
-            .eq("id", str(conversa_id))
-            .execute()
+        buscar_conversa_participante(
+            cliente,
+            conversa_id,
+            usuario_id
         )
-
-        if not conversa.data:
-            raise HTTPException(
-                status_code=404,
-                detail="Conversa não encontrada."
-            )
 
         # Carrega as mensagens em ordem de envio
         resposta = (
@@ -205,6 +254,7 @@ def enviar_mensagem(
 ):
     try:
         cliente = usuario["supabase"]
+        usuario_id = usuario["id"]
         conteudo = dados.conteudo.strip()
 
         if not conteudo:
@@ -214,25 +264,18 @@ def enviar_mensagem(
             )
 
         # Verifica se o usuario participa da conversa
-        conversa = (
-            cliente.table("conversas")
-            .select("id")
-            .eq("id", str(conversa_id))
-            .execute()
+        buscar_conversa_participante(
+            cliente,
+            conversa_id,
+            usuario_id
         )
-
-        if not conversa.data:
-            raise HTTPException(
-                status_code=404,
-                detail="Conversa não encontrada."
-            )
 
         # Salva a mensagem
         resposta = (
             cliente.table("mensagens")
             .insert({
                 "conversa_id": str(conversa_id),
-                "remetente_id": usuario["id"],
+                "remetente_id": usuario_id,
                 "conteudo": conteudo
             })
             .execute()
