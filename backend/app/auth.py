@@ -1,4 +1,6 @@
 
+import jwt
+
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from supabase import create_client
@@ -20,6 +22,21 @@ def autenticar_usuario(
     token = credenciais.credentials
 
     try:
+        # DEBUG: verificar informações do token sem expor o token
+        claims = jwt.decode(
+            token,
+            options={
+                "verify_signature": False,
+                "verify_aud": False
+            }
+        )
+
+        print("DEBUG TOKEN:", {
+            "sub": claims.get("sub"),
+            "role": claims.get("role"),
+            "aud": claims.get("aud")
+        })
+
         # Verifica o token no Supabase Auth
         usuario = supabase.auth.get_user(token)
 
