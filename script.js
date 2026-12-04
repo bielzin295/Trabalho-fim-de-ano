@@ -1511,12 +1511,15 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
         }
         const r = await apiFetch('/projetos/', {
           metodo: 'POST',
-          corpo: {
-            titulo: corpo.titulo,
-            descricao: corpo.descricao,
-            categoria: 'Geral',
-            orcamento: corpo.valor
-          },
+          corpo: Object.assign(
+            {
+              titulo: corpo.titulo,
+              descricao: corpo.descricao,
+              categoria: 'Geral'
+            },
+            // valor é combinado no chat: só envia orcamento se existir
+            corpo.valor != null ? { orcamento: corpo.valor } : {}
+          ),
           token: tk()
         });
         return r.ok
@@ -1780,9 +1783,10 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
       return;
     }
     const corpo = {
-      descricao,
-      valor: valor === '' ? null : Number(valor)
+      descricao
     };
+    // valor não é enviado: combinado no chat (campo fica escondido)
+    if (cfg.valor && valor !== '') corpo.valor = Number(valor);
     if (cfg.campoTitulo) corpo.titulo = titulo;
     if (cfg.prazo) corpo.prazo = prazo || null;
     if (modo === 'proposta') {
@@ -2311,7 +2315,7 @@ document.getElementById('heroFreelancer').addEventListener('click', e => {
     const sel = atual.select, nq = norm(q);
     const todos = Array.from(sel.options);
     let achados = todos.filter(o => o.value !== '' && norm(o.textContent).startsWith(nq));
-    else { const vazio = todos.find(o => o.value === ''); if (vazio) achados.unshift(vazio); }
+    if (!nq) { const vazio = todos.find(o => o.value === ''); if (vazio) achados.unshift(vazio); }
     itens = achados;
     idx = -1;
     lista.innerHTML = itens.length
