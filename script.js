@@ -12,8 +12,7 @@
 
 const USAR_API = true;
 
-const API_URL = 'http://127.0.0.1:8000';
-
+const API_URL = 'https://api-freelancer-elqa.onrender.com';
 // Excluir conta pelo back-end: ligue (true) quando existir a rota DELETE /conta
 const EXCLUIR_CONTA_API = false;
 
