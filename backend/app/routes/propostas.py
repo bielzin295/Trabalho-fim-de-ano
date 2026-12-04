@@ -32,6 +32,68 @@ def buscar_projeto(supabase, projeto_id):
     return resultado.data[0] if resultado.data else None
 
 
+# Buscar ou criar conversa vinculada à proposta
+def buscar_ou_criar_conversa(supabase, proposta):
+    proposta_id = proposta["id"]
+    projeto_id = proposta.get("projeto_id")
+    cliente_id = proposta.get("cliente_id")
+    freelancer_id = proposta.get("freelancer_id")
+
+    # Verificar se já existe conversa para esta proposta
+    existente = (
+        supabase.table("conversas")
+        .select("*")
+        .eq("proposta_id", proposta_id)
+        .limit(1)
+        .execute()
+    )
+
+    if existente.data:
+        return existente.data[0]
+
+    # Tentar aproveitar uma conversa antiga do mesmo projeto
+    if projeto_id:
+        antigas = (
+            supabase.table("conversas")
+            .select("*")
+            .eq("projeto_id", projeto_id)
+            .eq("cliente_id", cliente_id)
+            .eq("freelancer_id", freelancer_id)
+            .execute()
+        )
+
+        for conversa in antigas.data:
+            if not conversa.get("proposta_id"):
+                atualizada = (
+                    supabase.table("conversas")
+                    .update({"proposta_id": proposta_id})
+                    .eq("id", conversa["id"])
+                    .execute()
+                )
+
+                if atualizada.data:
+                    return atualizada.data[0]
+
+    # Criar uma nova conversa
+    nova_conversa = {
+        "proposta_id": proposta_id,
+        "projeto_id": projeto_id,
+        "cliente_id": cliente_id,
+        "freelancer_id": freelancer_id
+    }
+
+    resultado = (
+        supabase.table("conversas")
+        .insert(nova_conversa)
+        .execute()
+    )
+
+    if not resultado.data:
+        raise Exception("Não foi possível criar a conversa.")
+
+    return resultado.data[0]
+
+
 # Criar proposta ou solicitação
 @router.post("/", status_code=201)
 def criar_proposta(
@@ -115,6 +177,14 @@ def criar_proposta(
             proposta["cliente_id"] = usuario_id
             proposta["freelancer_id"] = dados.freelancer_id
             proposta["projeto_id"] = None
+
+        # DEBUG TEMPORÁRIO PARA INVESTIGAR O ERRO RLS
+        print("DEBUG PROPOSTA:", {
+            "usuario_id": usuario_id,
+            "cliente_id": proposta.get("cliente_id"),
+            "freelancer_id": proposta.get("freelancer_id"),
+            "tipo": proposta.get("tipo")
+        })
 
         resultado = (
             supabase.table("propostas")
@@ -217,6 +287,21 @@ def caixa_de_entrada(
                     proposta["projeto_id"]
                 )
 
+            # Procurar conversa vinculada à proposta
+            conversa_id = None
+
+            if proposta.get("status") == "aceita":
+                conversa = (
+                    supabase.table("conversas")
+                    .select("id")
+                    .eq("proposta_id", proposta["id"])
+                    .limit(1)
+                    .execute()
+                )
+
+                if conversa.data:
+                    conversa_id = conversa.data[0]["id"]
+
             item = {
                 **proposta,
                 "tipo": tipo,
@@ -229,7 +314,8 @@ def caixa_de_entrada(
                 "criadaEm": proposta.get("criado_em"),
                 "prazo": proposta.get("prazo"),
                 "freelancer_id": freelancer_id,
-                "freelancer_chave": freelancer_id
+                "freelancer_chave": freelancer_id,
+                "conversa_id": conversa_id
             }
 
             if recebida_por_mim:
@@ -303,7 +389,34 @@ def atualizar_status_proposta(
             .execute()
         )
 
-        return atualizado.data
+        if not atualizado.data:
+            raise HTTPException(
+                status_code=400,
+                detail="Não foi possível atualizar a proposta."
+            )
+
+        proposta_atualizada = atualizado.data[0]
+        conversa_id = None
+
+        # Se aceitar, criar ou localizar a conversa automaticamente
+        if dados.status == "aceita":
+            conversa = buscar_ou_criar_conversa(
+                supabase,
+                proposta_atualizada
+            )
+
+            conversa_id = conversa["id"]
+
+        # Devolver também o ID da conversa
+        resposta = []
+
+        for item in atualizado.data:
+            resposta.append({
+                **item,
+                "conversa_id": conversa_id
+            })
+
+        return resposta
 
     except HTTPException:
         raise
