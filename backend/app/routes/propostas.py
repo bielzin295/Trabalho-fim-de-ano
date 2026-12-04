@@ -32,7 +32,6 @@ def buscar_projeto(supabase, projeto_id):
     return resultado.data[0] if resultado.data else None
 
 
-# Buscar ou criar conversa vinculada à proposta
 def buscar_ou_criar_conversa(supabase, proposta):
     proposta_id = proposta["id"]
     projeto_id = proposta.get("projeto_id")
@@ -91,7 +90,6 @@ def buscar_ou_criar_conversa(supabase, proposta):
     return resultado.data[0]
 
 
-# Criar proposta ou solicitação
 @router.post("/", status_code=201)
 def criar_proposta(
     dados: PropostaCreate,
@@ -175,6 +173,12 @@ def criar_proposta(
             proposta["freelancer_id"] = dados.freelancer_id
             proposta["projeto_id"] = None
 
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Tipo de proposta inválido."
+            )
+
         print("DEBUG PROPOSTA:", {
             "usuario_id": usuario_id,
             "cliente_id": proposta.get("cliente_id"),
@@ -184,7 +188,6 @@ def criar_proposta(
             "prazo": proposta.get("prazo")
         })
 
-        # Teste da validação da contratação
         if dados.tipo == "contratacao":
             teste = supabase.rpc(
                 "validar_contratacao",
@@ -196,8 +199,14 @@ def criar_proposta(
 
             print("DEBUG VALIDACAO:", teste.data)
 
-        # Identificação do usuário autenticado
         print("DEBUG AUTH UID:", usuario_id)
+
+        # Verifica o UID e a role reconhecidos pelo próprio Supabase
+        teste_auth = supabase.rpc(
+            "debug_contexto_auth"
+        ).execute()
+
+        print("DEBUG CONTEXTO SUPABASE:", teste_auth.data)
 
         resultado = (
             supabase.table("propostas")
@@ -219,7 +228,6 @@ def criar_proposta(
         )
 
 
-# Listar propostas do usuário
 @router.get("/")
 def listar_propostas(
     usuario: dict = Depends(autenticar_usuario)
@@ -242,13 +250,13 @@ def listar_propostas(
 
     except Exception as erro:
         print("ERRO AO LISTAR PROPOSTAS:", repr(erro))
+
         raise HTTPException(
             status_code=500,
             detail="Erro ao listar propostas."
         )
 
 
-# Caixa de entrada: propostas recebidas e enviadas
 @router.get("/caixa-de-entrada")
 def caixa_de_entrada(
     usuario: dict = Depends(autenticar_usuario)
@@ -275,7 +283,6 @@ def caixa_de_entrada(
             if tipo == "solicitacao":
                 enviada_por_mim = freelancer_id == usuario_id
                 recebida_por_mim = cliente_id == usuario_id
-
             else:
                 enviada_por_mim = cliente_id == usuario_id
                 recebida_por_mim = freelancer_id == usuario_id
@@ -284,12 +291,12 @@ def caixa_de_entrada(
                 continue
 
             outra_pessoa_id = (
-                cliente_id if enviada_por_mim else freelancer_id
+                freelancer_id if enviada_por_mim else cliente_id
             )
 
-            if tipo == "contratacao":
+            if tipo == "solicitacao":
                 outra_pessoa_id = (
-                    freelancer_id if enviada_por_mim else cliente_id
+                    cliente_id if enviada_por_mim else freelancer_id
                 )
 
             pessoa = buscar_perfil(supabase, outra_pessoa_id)
@@ -317,7 +324,6 @@ def caixa_de_entrada(
 
             item = {
                 **proposta,
-                "tipo": tipo,
                 "titulo": (
                     projeto.get("titulo")
                     if projeto
@@ -325,9 +331,6 @@ def caixa_de_entrada(
                 ),
                 "pessoa": pessoa.get("nome", "Usuário") if pessoa else "Usuário",
                 "criadaEm": proposta.get("criado_em"),
-                "prazo": proposta.get("prazo"),
-                "freelancer_id": freelancer_id,
-                "freelancer_chave": freelancer_id,
                 "conversa_id": conversa_id
             }
 
@@ -344,13 +347,13 @@ def caixa_de_entrada(
 
     except Exception as erro:
         print("ERRO NA CAIXA DE ENTRADA:", repr(erro))
+
         raise HTTPException(
             status_code=500,
             detail="Erro ao carregar a caixa de entrada."
         )
 
 
-# Aceitar ou recusar proposta
 @router.patch("/{proposta_id}/status")
 def atualizar_status_proposta(
     proposta_id: str,
@@ -418,21 +421,20 @@ def atualizar_status_proposta(
 
             conversa_id = conversa["id"]
 
-        resposta = []
-
-        for item in atualizado.data:
-            resposta.append({
+        return [
+            {
                 **item,
                 "conversa_id": conversa_id
-            })
-
-        return resposta
+            }
+            for item in atualizado.data
+        ]
 
     except HTTPException:
         raise
 
     except Exception as erro:
         print("ERRO AO ATUALIZAR PROPOSTA:", repr(erro))
+
         raise HTTPException(
             status_code=400,
             detail="Erro ao atualizar o status da proposta."
